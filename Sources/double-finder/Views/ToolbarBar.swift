@@ -93,7 +93,7 @@ final class ToolbarBar: NSView {
     }
 
     private func applyAppearanceColors() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
+        effectiveAppearance.performAsCurrentDrawingAppearanceCompatibly {
             layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         }
         retintButtons()

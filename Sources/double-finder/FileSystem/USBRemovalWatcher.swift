@@ -27,7 +27,7 @@ final class USBRemovalWatcher {
         // "IOUSBHostDevice" is what modern macOS registers (visible in ioreg);
         // the legacy IOUSBDevice class no longer matches on Apple Silicon.
         guard let matching = IOServiceMatching("IOUSBHostDevice") else { return }
-        guard let notifyPort = IONotificationPortCreate(kIOMainPortDefault) else { return }
+        guard let notifyPort = IONotificationPortCreate(mach_port_t(MACH_PORT_NULL)) else { return }
         port = notifyPort
         IONotificationPortSetDispatchQueue(notifyPort, DispatchQueue.main)
 

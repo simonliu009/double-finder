@@ -172,7 +172,7 @@ final class AppearanceSettingsView: SettingsPaneView, SettingsPaneReloadable {
             return custom.usingColorSpace(.sRGB) ?? custom
         }
         var flat = role.defaultColor
-        NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
+        NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearanceCompatibly {
             guard let tint = role.defaultColor.usingColorSpace(.sRGB),
                   let base = NSColor.windowBackgroundColor.usingColorSpace(.sRGB) else { return }
             flat = base.blended(withFraction: tint.alphaComponent,

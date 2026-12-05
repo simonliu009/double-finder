@@ -37,7 +37,11 @@ final class ListerWebView: NSView, WKNavigationDelegate {
         // JavaScript outright. Belt-and-suspenders against any future escaping
         // regression; the render path never needs JS.
         let prefs = WKWebpagePreferences()
-        prefs.allowsContentJavaScript = false
+        if #available(macOS 11.0, *) {
+            prefs.allowsContentJavaScript = false
+        } else {
+            conf.preferences.javaScriptEnabled = false
+        }
         conf.defaultWebpagePreferences = prefs
         // Own the private page scheme: with a handler registered WebKit
         // answers every `x-double-finder-lister://` request itself (empty)
@@ -126,7 +130,13 @@ final class ListerWebView: NSView, WKNavigationDelegate {
 
     /// ⌘=/⌘-/⌘0 zoom of the rendered page (persists across loadHTML calls —
     /// pageZoom is a WKWebView property, not per-document).
-    func setZoom(_ zoom: CGFloat) { webView.pageZoom = zoom }
+    func setZoom(_ zoom: CGFloat) {
+        if #available(macOS 11.0, *) {
+            webView.pageZoom = zoom
+        } else {
+            webView.setMagnification(zoom, centeredAt: .zero)
+        }
+    }
 
     func focus() { window?.makeFirstResponder(webView) }
 

@@ -719,7 +719,8 @@ enum LibArchive {
                         throw Failure(message: "cannot open \(localPath)")
                     }
                     defer { try? handle.close() }
-                    while let chunk = try? handle.read(upToCount: bufSize), !chunk.isEmpty {
+                    while let chunk = try? FileHandleCompatibility.read(upToCount: bufSize, from: handle),
+                          !chunk.isEmpty {
                         var written = 0
                         try chunk.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
                             while written < raw.count {

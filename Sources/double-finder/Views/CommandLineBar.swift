@@ -93,7 +93,7 @@ final class CommandLineBar: NSView {
         // Which set of user colours applies is decided by the appearance actually
         // in effect, the same way the per-type name colours pick theirs.
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .vibrantDark]) != nil
-        effectiveAppearance.performAsCurrentDrawingAppearance {
+        effectiveAppearance.performAsCurrentDrawingAppearanceCompatibly {
             layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
             // The built-in defaults are label-colour tints, not semantic background
             // colours: window/control/text background all resolve to the same white

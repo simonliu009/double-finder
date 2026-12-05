@@ -1,4 +1,5 @@
 import AppKit
+import CoreServices
 import DoubleFinderPluginKit
 import UniformTypeIdentifiers
 
@@ -3885,7 +3886,15 @@ extension MainViewController {
     func populateOpenWith(_ menu: NSMenu, for fileURL: URL) {
         guard menu.items.isEmpty else { return }
         let ws = NSWorkspace.shared
-        let apps = ws.urlsForApplications(toOpen: fileURL)
+        let apps: [URL]
+        if #available(macOS 12.0, *) {
+            apps = ws.urlsForApplications(toOpen: fileURL)
+        } else {
+            // NSWorkspace's all-apps query arrived in macOS 12. Launch Services
+            // still provides the same list on Catalina and Big Sur.
+            apps = (LSCopyApplicationURLsForURL(fileURL as CFURL, LSRolesMask.all)?
+                .takeRetainedValue() as? [URL]) ?? []
+        }
         let defaultApp = ws.urlForApplication(toOpen: fileURL)
         var seen = Set<String>()
         for app in apps where seen.insert(app.path).inserted {

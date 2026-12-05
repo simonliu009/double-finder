@@ -141,7 +141,12 @@ final class FileIconProvider {
     private func genericPlaceholder(side: CGFloat, isSymlink: Bool) -> NSImage {
         let key = "\(side):\(isSymlink)"
         if let existing = placeholderCache[key] { return existing }
-        let raw = NSWorkspace.shared.icon(for: .data)
+        let raw: NSImage
+        if #available(macOS 11.0, *) {
+            raw = NSWorkspace.shared.icon(for: .data)
+        } else {
+            raw = NSWorkspace.shared.icon(forFileType: "public.data")
+        }
         let placeholder = fileIconResized(raw, to: side, symlinkBadge: isSymlink)
         placeholderCache[key] = placeholder
         return placeholder

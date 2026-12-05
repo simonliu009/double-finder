@@ -27,7 +27,7 @@ final class AppearanceAwareView: NSView {
             return
         }
         // Resolve the cgColor against the CURRENT effective appearance.
-        effectiveAppearance.performAsCurrentDrawingAppearance {
+        effectiveAppearance.performAsCurrentDrawingAppearanceCompatibly {
             layer?.backgroundColor = color.cgColor
         }
     }

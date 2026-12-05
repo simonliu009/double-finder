@@ -33,7 +33,7 @@ class FunctionKeyBar: NSView {
     }
 
     private func applyAppearanceColors() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
+        effectiveAppearance.performAsCurrentDrawingAppearanceCompatibly {
             layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
         }
     }
@@ -104,7 +104,7 @@ class NCFKeyButton: NSView {
     }
 
     private func applyAppearanceColors() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
+        effectiveAppearance.performAsCurrentDrawingAppearanceCompatibly {
             layer?.backgroundColor = NSColor.controlColor.cgColor
             layer?.borderColor = NSColor.separatorColor.cgColor
         }

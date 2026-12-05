@@ -292,7 +292,7 @@ final class S3Client {
                         let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: fromLocalPath))
                         defer { try? handle.close() }
                         try handle.seek(toOffset: UInt64(part.offset))
-                        let body = try handle.read(upToCount: Int(part.length)) ?? Data()
+                        let body = try FileHandleCompatibility.read(upToCount: Int(part.length), from: handle)
                         // Streams intra-part progress (byte deltas as the part is sent),
                         // so the bar advances continuously rather than jumping a full part.
                         let etag = try await self.uploadPart(bucket: bucket, key: key, uploadId: uploadId,

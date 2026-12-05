@@ -22,7 +22,7 @@ enum USBOccupancy {
     static func holders(vendorID: UInt16, productID: UInt16) -> [String] {
         guard let matching = IOServiceMatching("IOUSBHostDevice") else { return [] }
         var iterator: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator) == KERN_SUCCESS
+        guard IOServiceGetMatchingServices(mach_port_t(MACH_PORT_NULL), matching, &iterator) == KERN_SUCCESS
         else { return [] }
         defer { IOObjectRelease(iterator) }
 
@@ -59,7 +59,7 @@ enum USBOccupancy {
     static func mtpDevices() -> [Device] {
         guard let matching = IOServiceMatching("IOUSBHostDevice") else { return [] }
         var iterator: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator) == KERN_SUCCESS
+        guard IOServiceGetMatchingServices(mach_port_t(MACH_PORT_NULL), matching, &iterator) == KERN_SUCCESS
         else { return [] }
         defer { IOObjectRelease(iterator) }
 

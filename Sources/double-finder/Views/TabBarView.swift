@@ -67,7 +67,7 @@ final class TabBarView: NSView {
     }
 
     private func applyAppearanceColors() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
+        effectiveAppearance.performAsCurrentDrawingAppearanceCompatibly {
             layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
         }
     }
@@ -85,7 +85,7 @@ final class TabBarView: NSView {
         let tab = NSView()
         tab.wantsLayer = true
         tab.layer?.cornerRadius = 4
-        effectiveAppearance.performAsCurrentDrawingAppearance {
+        effectiveAppearance.performAsCurrentDrawingAppearanceCompatibly {
             tab.layer?.backgroundColor = (active
                 ? NSColor.selectedContentBackgroundColor.withAlphaComponent(0.30)
                 : NSColor.controlColor).cgColor

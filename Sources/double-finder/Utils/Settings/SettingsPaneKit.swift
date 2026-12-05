@@ -78,7 +78,7 @@ final class SettingsCard: NSView {
     }
 
     private func applyColors() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
+        effectiveAppearance.performAsCurrentDrawingAppearanceCompatibly {
             layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.05).cgColor
             layer?.borderColor = NSColor.labelColor.withAlphaComponent(0.12).cgColor
         }

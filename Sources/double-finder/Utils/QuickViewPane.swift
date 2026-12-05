@@ -194,7 +194,7 @@ final class QuickViewPane: NSView {
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), !isDir.boolValue else { return (false, Data()) }
         let sample = (try? FileHandle(forReadingFrom: url)).flatMap { h -> Data? in
             defer { try? h.close() }
-            return try? h.read(upToCount: 64 << 10)
+            return try? FileHandleCompatibility.read(upToCount: 64 << 10, from: h)
         } ?? Data()
         return (true, sample)
     }

@@ -98,7 +98,8 @@ enum FileSplit {
 
         while true {
             if shouldCancel?() == true { throw CancellationError() }
-            guard let chunk = try input.read(upToCount: 1 << 20), !chunk.isEmpty else { break }
+            let chunk = try FileHandleCompatibility.read(upToCount: 1 << 20, from: input)
+            guard !chunk.isEmpty else { break }
             // A read chunk may span part boundaries — distribute it. Parts open
             // lazily on first byte so an exact-multiple size never leaves a
             // trailing empty part.
@@ -118,7 +119,9 @@ enum FileSplit {
                     partRemaining = partSize
                 }
                 let n = Int(min(Int64(chunk.count - offset), partRemaining))
-                try output?.write(contentsOf: chunk.subdata(in: offset..<(offset + n)))
+                if let output = output {
+                    try FileHandleCompatibility.write(chunk.subdata(in: offset..<(offset + n)), to: output)
+                }
                 offset += n
                 partRemaining -= Int64(n)
             }
@@ -167,8 +170,9 @@ enum FileSplit {
             defer { try? input.close() }
             while true {
                 if shouldCancel?() == true { throw CancellationError() }
-                guard let chunk = try input.read(upToCount: 1 << 20), !chunk.isEmpty else { break }
-                try output.write(contentsOf: chunk)
+                let chunk = try FileHandleCompatibility.read(upToCount: 1 << 20, from: input)
+                guard !chunk.isEmpty else { break }
+                try FileHandleCompatibility.write(chunk, to: output)
                 crc.update(chunk)
                 totalSize += Int64(chunk.count)
                 onBytes?(Int64(chunk.count))

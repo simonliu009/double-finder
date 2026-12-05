@@ -46,7 +46,7 @@ final class HelpWindowController: NSWindowController, NSTableViewDataSource, NST
         table.addTableColumn(col)
         table.dataSource = self
         table.delegate = self
-        table.style = .sourceList
+        if #available(macOS 11.0, *) { table.style = .sourceList }
         sidebar = table
         let sideScroll = NSScrollView()
         sideScroll.documentView = table
@@ -137,12 +137,12 @@ final class HelpWindowController: NSWindowController, NSTableViewDataSource, NST
         textView.textContainerInset = NSSize(width: 16, height: 16)
         let md = HelpContent.overviewMarkdown()
         let attr: NSMutableAttributedString
-        if let parsed = try? NSAttributedString(
+        if #available(macOS 12.0, *), let parsed = try? NSAttributedString(
             markdown: md,
             options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
             attr = NSMutableAttributedString(attributedString: parsed)
         } else {
-            attr = NSMutableAttributedString(string: md)
+            attr = Self.legacyMarkdownAttributedString(md)
         }
         let full = NSRange(location: 0, length: attr.length)
         // High-contrast adaptive text (the dark window needs labelColor, not the
@@ -158,6 +158,29 @@ final class HelpWindowController: NSWindowController, NSTableViewDataSource, NST
         textView.textStorage?.setAttributedString(attr)
         scroll.documentView = textView
         return scroll
+    }
+
+    /// The native Markdown initializer requires macOS 12. Help content only
+    /// needs bold spans, so keep those styled on Catalina and Big Sur too.
+    private static func legacyMarkdownAttributedString(_ markdown: String) -> NSMutableAttributedString {
+        let source = markdown as NSString
+        let result = NSMutableAttributedString(string: "")
+        let pattern = try! NSRegularExpression(pattern: "\\*\\*(.+?)\\*\\*")
+        var cursor = 0
+        for match in pattern.matches(in: markdown, range: NSRange(location: 0, length: source.length)) {
+            if match.range.location > cursor {
+                result.append(NSAttributedString(string: source.substring(
+                    with: NSRange(location: cursor, length: match.range.location - cursor))))
+            }
+            result.append(NSAttributedString(string: source.substring(with: match.range(at: 1)),
+                                             attributes: [.font: NSFont.boldSystemFont(ofSize: 13)]))
+            cursor = NSMaxRange(match.range)
+        }
+        if cursor < source.length {
+            result.append(NSAttributedString(string: source.substring(
+                with: NSRange(location: cursor, length: source.length - cursor))))
+        }
+        return result
     }
 
     private func buildShortcuts() -> NSView {

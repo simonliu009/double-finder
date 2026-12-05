@@ -13,7 +13,7 @@ final class ListerSource: @unchecked Sendable {   // lock-guarded; detached sear
         guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
         self.url = url
         self.handle = h
-        self.length = (try? h.seekToEnd()) ?? 0
+        self.length = (try? FileHandleCompatibility.seekToEnd(of: h)) ?? 0
     }
 
     deinit { try? handle.close() }
@@ -25,7 +25,7 @@ final class ListerSource: @unchecked Sendable {   // lock-guarded; detached sear
         do {
             try handle.seek(toOffset: offset)
             let want = Int(min(UInt64(count), length - offset))
-            return try handle.read(upToCount: want) ?? Data()
+            return try FileHandleCompatibility.read(upToCount: want, from: handle)
         } catch { return nil }
     }
 }

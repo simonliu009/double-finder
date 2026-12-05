@@ -54,7 +54,8 @@ enum ChecksumAlgorithm: String, CaseIterable {
         var hasher = ChecksumHasher(self)
         while true {
             if shouldCancel?() == true { throw CancellationError() }
-            guard let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty else { break }
+            let chunk = try FileHandleCompatibility.read(upToCount: 1 << 20, from: handle)
+            guard !chunk.isEmpty else { break }
             hasher.update(chunk)
             onBytes?(Int64(chunk.count))
         }

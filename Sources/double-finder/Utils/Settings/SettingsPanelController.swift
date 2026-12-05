@@ -161,7 +161,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let tv = NSTableView()
         tv.addTableColumn(column)
         tv.headerView = nil
-        tv.style = .sourceList
+        if #available(macOS 11.0, *) { tv.style = .sourceList }
         tv.dataSource = self
         tv.delegate = self
         self.tableView = tv

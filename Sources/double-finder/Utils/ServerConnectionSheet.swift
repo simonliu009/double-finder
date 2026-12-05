@@ -190,7 +190,7 @@ final class ServerConnectionSheet: NSWindowController, NSTableViewDataSource, NS
         railTable = NSTableView()
         railTable.headerView = nil
         railTable.rowHeight = 38
-        railTable.style = .inset
+        if #available(macOS 11.0, *) { railTable.style = .inset }
         railTable.backgroundColor = .clear
         railTable.selectionHighlightStyle = .regular
         let railCol = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("rail"))
