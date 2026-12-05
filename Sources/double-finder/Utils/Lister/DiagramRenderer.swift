@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import WebKit
 
 /// One diagram to render (design §3). `dark` picks the mermaid theme and keys
@@ -22,7 +23,7 @@ enum DiagramResult {
 /// runs `java -jar plantuml.jar -tsvg -pipe` off the main actor. Requests are
 /// serialized; results are LRU-cached (kind+theme+source).
 @MainActor
-final class DiagramRenderer: NSObject, WKNavigationDelegate {
+final class DiagramRenderer: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     static let shared = DiagramRenderer()
 
     static let mermaidTimeout: TimeInterval = 5
@@ -36,6 +37,8 @@ final class DiagramRenderer: NSObject, WKNavigationDelegate {
     private var mermaidWebView: WKWebView?
     private var mermaidShellDark: Bool?
     private var shellLoadLatch: OneShotResume<Bool>?
+    private var mermaidRenderLatch: OneShotResume<String?>?
+    private var pendingMermaidRenderID: String?
     private var renderSeq = 0
 
     private override init() { super.init() }
@@ -80,6 +83,7 @@ final class DiagramRenderer: NSObject, WKNavigationDelegate {
             return .failure(note: "Mermaid renderer unavailable — showing source")
         }
         renderSeq += 1
+        let renderID = "m\(renderSeq)"
         let body = """
         const r = await mermaid.render(id, src);
         return r.svg;
@@ -92,13 +96,45 @@ final class DiagramRenderer: NSObject, WKNavigationDelegate {
         // a timed-out call is dropped (a leaked-but-harmless closure).
         let svg: String? = await withCheckedContinuation { (c: CheckedContinuation<String?, Never>) in
             let latch = OneShotResume(c)
-            webView.callAsyncJavaScript(body,
-                                        arguments: ["src": req.source, "id": "m\(renderSeq)"],
-                                        in: nil, in: .page) { result in
-                if case .success(let value) = result { latch.resume(value as? String) }
-                else { latch.resume(nil) }   // mermaid parse error → failure
+            if #available(macOS 11.0, *) {
+                webView.callAsyncJavaScript(body,
+                                            arguments: ["src": req.source, "id": renderID],
+                                            in: nil, in: .page) { result in
+                    if case .success(let value) = result { latch.resume(value as? String) }
+                    else { latch.resume(nil) }   // mermaid parse error → failure
+                }
+            } else if let sourceLiteral = Self.javascriptString(req.source) {
+                // callAsyncJavaScript was added in macOS 11. On Catalina, start
+                // Mermaid's promise with evaluateJavaScript and use a private
+                // WebKit message handler to return the async result to Swift.
+                pendingMermaidRenderID = renderID
+                mermaidRenderLatch = latch
+                let script = """
+                mermaid.render("\(renderID)", \(sourceLiteral)).then(function(r) {
+                    window.webkit.messageHandlers.doubleFinderMermaid.postMessage({id:"\(renderID)", svg:r.svg});
+                }, function() {
+                    window.webkit.messageHandlers.doubleFinderMermaid.postMessage({id:"\(renderID)"});
+                });
+                void 0;
+                """
+                webView.evaluateJavaScript(script) { [weak self] _, error in
+                    guard error != nil else { return }
+                    if self?.pendingMermaidRenderID == renderID {
+                        self?.pendingMermaidRenderID = nil
+                        self?.mermaidRenderLatch = nil
+                    }
+                    latch.resume(nil)
+                }
+            } else {
+                latch.resume(nil)
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + Self.mermaidTimeout) { latch.resume(nil) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.mermaidTimeout) { [weak self] in
+                if self?.pendingMermaidRenderID == renderID {
+                    self?.pendingMermaidRenderID = nil
+                    self?.mermaidRenderLatch = nil
+                }
+                latch.resume(nil)
+            }
         }
         guard let svg else {
             // Parse errors leave error DOM in the shell; timeouts leave it in an
@@ -107,6 +143,25 @@ final class DiagramRenderer: NSObject, WKNavigationDelegate {
             return .failure(note: "Diagram rendering failed — showing source")
         }
         return .svg(DiagramSupport.sanitizeSVG(svg))
+    }
+
+    private static func javascriptString(_ value: String) -> String? {
+        guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]) else {
+            return nil
+        }
+        return String(data: data, encoding: .utf8)
+    }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        guard message.name == "doubleFinderMermaid",
+              let payload = message.body as? [String: Any],
+              let renderID = payload["id"] as? String,
+              renderID == pendingMermaidRenderID,
+              let latch = mermaidRenderLatch else { return }
+        pendingMermaidRenderID = nil
+        mermaidRenderLatch = nil
+        latch.resume(payload["svg"] as? String)
     }
 
     /// One-shot latch so racing completion/timeout callbacks resume a
@@ -139,8 +194,10 @@ final class DiagramRenderer: NSObject, WKNavigationDelegate {
     private func buildMermaidShell(jsPath: String, dark: Bool) async -> Bool {
         resetMermaidShell()
         guard let libJS = try? String(contentsOfFile: jsPath, encoding: .utf8) else { return false }
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController.add(self, name: "doubleFinderMermaid")
         let wv = WKWebView(frame: NSRect(x: 0, y: 0, width: 1200, height: 800),
-                           configuration: WKWebViewConfiguration())
+                           configuration: configuration)
         wv.navigationDelegate = self
         mermaidWebView = wv
         mermaidShellDark = dark
@@ -245,10 +302,15 @@ final class DiagramRenderer: NSObject, WKNavigationDelegate {
         // reach the stdout read that unblocks it), and the old-style
         // FileHandle.write(_:) raises an uncatchable ObjC exception on EPIPE
         // when the child died. write(contentsOf:) throws a catchable Swift
-        // error (macOS 10.15.4+; target is .v13), so a dead child just means a
-        // short/failed write and the read path still completes.
+        // error on macOS 10.15.4+, so Catalina 10.15.0–10.15.3 uses a POSIX
+        // write with SIGPIPE blocked on this worker thread.
         DispatchQueue.global().async {
-            try? stdin.fileHandleForWriting.write(contentsOf: input.data(using: .utf8) ?? Data())
+            let bytes = input.data(using: .utf8) ?? Data()
+            if #available(macOS 10.15.4, *) {
+                try? stdin.fileHandleForWriting.write(contentsOf: bytes)
+            } else {
+                Self.writePipeData(bytes, to: stdin.fileHandleForWriting)
+            }
             try? stdin.fileHandleForWriting.close()
         }
         let data = stdout.fileHandleForReading.readDataToEndOfFile()
@@ -256,5 +318,38 @@ final class DiagramRenderer: NSObject, WKNavigationDelegate {
         watchdog.cancel()
         guard !data.isEmpty else { return nil }
         return String(data: data, encoding: .utf8)
+    }
+
+    /// Avoids SIGPIPE terminating the app if PlantUML exits before reading stdin.
+    /// FileHandle.write(contentsOf:) only became safely throwable in macOS 10.15.4.
+    nonisolated private static func writePipeData(_ data: Data, to handle: FileHandle) {
+        var blocked = sigset_t()
+        sigemptyset(&blocked)
+        sigaddset(&blocked, SIGPIPE)
+        var previous = sigset_t()
+        pthread_sigmask(SIG_BLOCK, &blocked, &previous)
+        defer { pthread_sigmask(SIG_SETMASK, &previous, nil) }
+
+        var shouldConsumePipeSignal = false
+        data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            guard let baseAddress = bytes.baseAddress else { return }
+            var offset = 0
+            while offset < bytes.count {
+                let written = Darwin.write(handle.fileDescriptor,
+                                           baseAddress.advanced(by: offset), bytes.count - offset)
+                if written > 0 {
+                    offset += written
+                } else if written < 0 && errno == EINTR {
+                    continue
+                } else {
+                    shouldConsumePipeSignal = errno == EPIPE
+                    break
+                }
+            }
+        }
+        if shouldConsumePipeSignal {
+            var signalNumber: Int32 = 0
+            sigwait(&blocked, &signalNumber)
+        }
     }
 }

@@ -133,7 +133,7 @@ extension DirectoryTreeView: NSOutlineViewDelegate {
             return c
         }()
         cell.textField?.stringValue = node.name
-        cell.imageView?.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
+        cell.imageView?.image = CompatSymbol.image(named: "folder", accessibilityDescription: nil)
         cell.imageView?.contentTintColor = .systemBlue
         return cell
     }

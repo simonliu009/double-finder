@@ -171,7 +171,7 @@ class PanelViewController: NSViewController {
         // Drive dropdown — disk icon on the left of the path bar; pops the volume
         // list (same as the bar, in a menu).
         driveButton = NSButton()
-        driveButton.image = NSImage(systemSymbolName: "internaldrive", accessibilityDescription: "Drives")
+        driveButton.image = CompatSymbol.image(named: "internaldrive", accessibilityDescription: "Drives")
         driveButton.imagePosition = .imageOnly
         driveButton.isBordered = false
         driveButton.bezelStyle = .texturedRounded
@@ -195,7 +195,7 @@ class PanelViewController: NSViewController {
 
         // Favorites entry point in the top-right corner of the panel.
         favoritesButton = NSButton()
-        favoritesButton.image = NSImage(systemSymbolName: "bookmark", accessibilityDescription: "Favorites")
+        favoritesButton.image = CompatSymbol.image(named: "bookmark", accessibilityDescription: "Favorites")
         favoritesButton.imagePosition = .imageOnly
         favoritesButton.isBordered = false
         favoritesButton.bezelStyle = .texturedRounded
@@ -875,8 +875,8 @@ class PanelViewController: NSViewController {
         b.setButtonType(.pushOnPushOff)
         b.controlSize = .small
         b.font = .systemFont(ofSize: 11)
-        b.image = NSImage(systemSymbolName: reg.extensionObject.symbolName, accessibilityDescription: title)
-            ?? NSImage(systemSymbolName: "puzzlepiece.extension", accessibilityDescription: title)
+        b.image = CompatSymbol.image(named: reg.extensionObject.symbolName, accessibilityDescription: title)
+            ?? CompatSymbol.image(named: "puzzlepiece.extension", accessibilityDescription: title)
         b.imagePosition = .imageLeading
         b.identifier = NSUserInterfaceItemIdentifier(reg.driveID)
         b.state = .off
@@ -908,7 +908,7 @@ class PanelViewController: NSViewController {
         b.setButtonType(.pushOnPushOff)
         b.controlSize = .small
         b.font = .systemFont(ofSize: 11)
-        b.image = NSImage(systemSymbolName: session.icon, accessibilityDescription: session.label)
+        b.image = CompatSymbol.image(named: session.icon, accessibilityDescription: session.label)
         b.imagePosition = .imageLeading
         b.identifier = NSUserInterfaceItemIdentifier(session.id)
         b.state = active ? .on : .off
@@ -961,9 +961,7 @@ class PanelViewController: NSViewController {
 
     /// ⏏ glyph for eject affordances (SF Symbol, sized for the drive bar).
     private static let ejectImage: NSImage = {
-        let cfg = NSImage.SymbolConfiguration(pointSize: 11, weight: .regular)
-        let img = NSImage(systemSymbolName: "eject", accessibilityDescription: "Eject")?
-            .withSymbolConfiguration(cfg)
+        let img = CompatSymbol.image(named: "eject", accessibilityDescription: "Eject", pointSize: 11)
         return img ?? NSImage()
     }()
 
@@ -1083,7 +1081,7 @@ class PanelViewController: NSViewController {
             let item = NSMenuItem(title: session.label, action: #selector(remoteDriveMenuSelected(_:)),
                                   keyEquivalent: "")
             item.target = self
-            item.image = NSImage(systemSymbolName: session.icon, accessibilityDescription: session.label)
+            item.image = CompatSymbol.image(named: session.icon, accessibilityDescription: session.label)
             item.representedObject = session.id
             item.state = session.id == activeID ? .on : .off
             menu.addItem(item)
@@ -1101,8 +1099,8 @@ class PanelViewController: NSViewController {
             let item = NSMenuItem(title: reg.extensionObject.displayName,
                                   action: #selector(pluginDriveMenuSelected(_:)), keyEquivalent: "")
             item.target = self
-            item.image = NSImage(systemSymbolName: reg.extensionObject.symbolName,
-                                 accessibilityDescription: reg.extensionObject.displayName)
+            item.image = CompatSymbol.image(named: reg.extensionObject.symbolName,
+                                            accessibilityDescription: reg.extensionObject.displayName)
             item.representedObject = reg.driveID
             menu.addItem(item)
         }

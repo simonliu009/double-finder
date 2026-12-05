@@ -22,7 +22,7 @@ One plugin may provide any number of each.
 
 ### What you need
 
-- macOS 13+, Xcode 15+ (Swift 5.9 toolchain or newer).
+- macOS 10.15+ on Intel or macOS 11+ on Apple Silicon; Xcode 15+ (Swift 5.9 toolchain or newer).
 - The SDK: the `PluginKit/` package. Get it either from the Double Finder
   source tree, or from the SDK archive `DoubleFinderPluginKit-SDK-<version>.zip`
   attached to every [GitHub release](https://github.com/qianwch/double-finder/releases)

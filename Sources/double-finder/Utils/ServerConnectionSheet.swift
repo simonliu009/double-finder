@@ -220,11 +220,11 @@ final class ServerConnectionSheet: NSWindowController, NSTableViewDataSource, NS
             addMenu.addItem(item)
         }
         addButton.menu = addMenu
-        addButton.item(at: 0)?.image = NSImage(systemSymbolName: "plus", accessibilityDescription: tr("New"))
+        addButton.item(at: 0)?.image = CompatSymbol.image(named: "plus", accessibilityDescription: tr("New"))
         addButton.toolTip = tr("New connection")
 
         removeButton = NSButton(title: "", target: self, action: #selector(deleteClicked))
-        removeButton.image = NSImage(systemSymbolName: "minus", accessibilityDescription: tr("Delete"))
+        removeButton.image = CompatSymbol.image(named: "minus", accessibilityDescription: tr("Delete"))
         removeButton.bezelStyle = .texturedRounded
         removeButton.controlSize = .small
         removeButton.toolTip = tr("Delete connection")
@@ -548,7 +548,7 @@ final class ServerConnectionSheet: NSWindowController, NSTableViewDataSource, NS
 
     private func updateHeader() {
         func apply(symbol: String, name: String, badge: String, sub: String) {
-            headerIcon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            headerIcon.image = CompatSymbol.image(named: symbol, accessibilityDescription: nil)
             headerName.stringValue = name
             headerBadge.stringValue = badge.isEmpty ? "" : "  \(badge)  "
             headerBadge.isHidden = badge.isEmpty
@@ -591,7 +591,7 @@ final class ServerConnectionSheet: NSWindowController, NSTableViewDataSource, NS
     /// actually stored, so a connection could look configured and not be.
     private func updateCredentialRow() {
         func show(symbol: String, tint: NSColor, text: String) {
-            credentialIcon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            credentialIcon.image = CompatSymbol.image(named: symbol, accessibilityDescription: nil)
             credentialIcon.contentTintColor = tint
             credentialLabel.stringValue = text
             credentialRow.isHidden = false
@@ -986,7 +986,7 @@ final class ServerConnectionSheet: NSWindowController, NSTableViewDataSource, NS
     /// connections on one endpoint are no longer three identical-looking rows.
     private static func entryCell(symbol: String, title: String, subtitle: String) -> NSView {
         let icon = NSImageView()
-        icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        icon.image = CompatSymbol.image(named: symbol, accessibilityDescription: nil)
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.contentTintColor = .secondaryLabelColor
 

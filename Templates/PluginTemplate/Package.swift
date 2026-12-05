@@ -1,11 +1,17 @@
 // swift-tools-version:5.9
 import PackageDescription
 
+#if arch(arm64)
+let supportedMacOSPlatform: SupportedPlatform = .macOS(.v11)
+#else
+let supportedMacOSPlatform: SupportedPlatform = .macOS(.v10_15)
+#endif
+
 // A Double Finder plugin. The product MUST be a dynamic library: the host loads
 // it as the bundle's executable (Contents/MacOS/__NAME__).
 let package = Package(
     name: "__NAME__",
-    platforms: [.macOS(.v13)],
+    platforms: [supportedMacOSPlatform],
     products: [
         .library(name: "__NAME__", type: .dynamic, targets: ["__NAME__"])
     ],

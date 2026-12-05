@@ -426,8 +426,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let it = NSMenuItem(title: tr("Open %@", reg.extensionObject.displayName),
                                 action: #selector(menuOpenPluginDrive(_:)), keyEquivalent: "")
             it.target = self
-            it.image = NSImage(systemSymbolName: reg.extensionObject.symbolName,
-                               accessibilityDescription: reg.extensionObject.displayName)
+            it.image = CompatSymbol.image(named: reg.extensionObject.symbolName,
+                                          accessibilityDescription: reg.extensionObject.displayName)
             it.representedObject = reg.driveID
             menu.addItem(it)
         }

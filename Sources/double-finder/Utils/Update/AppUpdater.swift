@@ -130,7 +130,7 @@ final class AppUpdater {
     private func fetchLatestRelease() async throws -> GitHubRelease {
         var request = URLRequest(url: Self.apiURL)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSessionCompatibility.data(for: request, using: .shared)
         guard let http = response as? HTTPURLResponse, 200..<300 ~= http.statusCode else {
             let code = (response as? HTTPURLResponse)?.statusCode ?? -1
             throw UpdateError.badResponse(code)

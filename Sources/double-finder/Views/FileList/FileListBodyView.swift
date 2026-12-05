@@ -1,5 +1,4 @@
 import AppKit
-import UniformTypeIdentifiers
 
 // MARK: - FileListBodyView
 
@@ -283,10 +282,9 @@ final class FileListBodyView: NSView {
             let symbolName = isExpanded ? "chevron.down" : "chevron.right"
             // Tint the chevron so it has real contrast on the row background — a
             // plain template symbol draws near-black and is invisible in dark mode.
-            let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
-                .applying(NSImage.SymbolConfiguration(paletteColors: [.secondaryLabelColor]))
-            if let sym = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
-                .withSymbolConfiguration(config) {
+            if let sym = CompatSymbol.image(named: symbolName, accessibilityDescription: nil,
+                                            pointSize: 9, weight: .semibold,
+                                            paletteColors: [.secondaryLabelColor]) {
                 let s = sym.size
                 let r = NSRect(x: triRect.midX - s.width / 2, y: triRect.midY - s.height / 2,
                                width: s.width, height: s.height)

@@ -33,7 +33,7 @@ cat > "$STAGE/README.md" <<EOF2
 - docs/                      plugin development guide (English + 简体中文)
 - Examples/SamplePlugin/     reference plugin implementing every extension point
 
-Requires macOS 13+ and Xcode 15+ (Swift 5.9). Plugins must declare
+Requires macOS 10.15+ on Intel or 11+ on Apple Silicon, and Xcode 15+ (Swift 5.9). Plugins must declare
 DFPluginAPIVersion = $API in their Info.plist. Apache-2.0, see LICENSE.
 EOF2
 

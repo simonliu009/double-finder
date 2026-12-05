@@ -272,7 +272,7 @@ private final class IconOperation: Operation, @unchecked Sendable {
         if item.isDirectory && !FileItem.isPackageFileName(item.name) {
             // Plain directories share one extension-keyed bitmap — use the generic
             // folder icon rather than baking one directory's custom icon into it.
-            raw = NSWorkspace.shared.icon(for: .folder)
+            raw = NSWorkspace.shared.icon(forFileType: "public.folder")
         } else if fm.fileExists(atPath: path) {
             // NSWorkspace.icon(forFile:) is documented to be safe off main in
             // macOS 10.6+.
@@ -285,7 +285,11 @@ private final class IconOperation: Operation, @unchecked Sendable {
             // Resolve their registered type icon without downloading the file;
             // otherwise one generic result is cached for the entire extension.
             let ext = (item.name as NSString).pathExtension.lowercased()
-            raw = NSWorkspace.shared.icon(for: UTType(filenameExtension: ext) ?? .data)
+            if #available(macOS 11.0, *) {
+                raw = NSWorkspace.shared.icon(for: UTType(filenameExtension: ext) ?? .data)
+            } else {
+                raw = NSWorkspace.shared.icon(forFileType: ext)
+            }
         }
         guard !isCancelled else { return }
         deliver(raw)

@@ -131,7 +131,8 @@ linked libraries, `Contents/Frameworks/`); Help ▸ About opens them.
   `libusb-COPYING.txt` (copied from the source trees at packaging time).
 - **Corresponding source (LGPL §4):** the dylibs are unmodified builds of the
   upstream releases, compiled by `Tools/build-mtp-libs.sh` from the pinned,
-  checksum-verified tarballs (with the deployment target held at macOS 13).
+  checksum-verified tarballs (with the deployment target held at macOS 10.15 on
+  Intel and 11.0 on Apple Silicon).
   `package_app.sh` records the exact versions that went into each build, with
   the upstream source tarball URLs, in `Contents/Frameworks/SOURCES.txt`, and
   every GitHub release carries the very tarballs the bundled dylibs were built

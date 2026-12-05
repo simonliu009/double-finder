@@ -1,5 +1,6 @@
 import AppKit
 import DoubleFinderPluginKit
+import UniformTypeIdentifiers
 
 class MainViewController: NSViewController {
     var appState: AppState!
@@ -3941,7 +3942,11 @@ extension MainViewController {
         let panel = NSOpenPanel()
         panel.title = tr("Choose Application")
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.allowedContentTypes = [.application]
+        if #available(macOS 11.0, *) {
+            panel.allowedContentTypes = [.application]
+        } else {
+            panel.allowedFileTypes = ["app"]
+        }
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.beginSheetModal(for: window) { [weak self] resp in

@@ -20,7 +20,7 @@ Double Finder 的插件机制按 Total Commander 的插件族设计。一个插�
 
 ### 需要什么
 
-- macOS 13+，Xcode 15+（Swift 5.9 或更新的工具链）。
+- Intel 需 macOS 10.15+，Apple Silicon 需 macOS 11+；Xcode 15+（Swift 5.9 或更新的工具链）。
 - SDK：`PluginKit/` 包。可以直接用 Double Finder 源码树里的，也可以用每个
   [GitHub release](https://github.com/qianwch/double-finder/releases) 附带的 `DoubleFinderPluginKit-SDK-<版本>.zip`
   （CI 用 `./package_sdk.sh` 打出）——里面还带模板、脚手架脚本、本文档和示例插件。

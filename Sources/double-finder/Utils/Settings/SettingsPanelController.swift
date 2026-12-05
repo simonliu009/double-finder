@@ -387,7 +387,7 @@ extension SettingsWindowController: NSTableViewDelegate {
         }
 
         cell?.textField?.stringValue = cat.title
-        if let img = NSImage(systemSymbolName: cat.symbol, accessibilityDescription: cat.title) {
+        if let img = CompatSymbol.image(named: cat.symbol, accessibilityDescription: cat.title) {
             cell?.imageView?.image = img
         }
 

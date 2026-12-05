@@ -4,11 +4,12 @@
 #
 # Why not `brew install libmtp`: Homebrew builds every bottle for the macOS it
 # runs on, so a libmtp.9.dylib taken from a macOS 15 machine carries
-# LC_BUILD_VERSION minos 15.0 — and dyld refuses to load it on macOS 13/14
+# LC_BUILD_VERSION minos 15.0 — and dyld refuses to load it on older macOS
 # ("built for macOS 15.0 which is newer than running OS"). The app links libmtp
 # directly, so that would sink the whole app on the versions the README
 # promises. Building here with MACOSX_DEPLOYMENT_TARGET pinned to the package's
-# own deployment target (13.0) gives dylibs that load everywhere the app does,
+# own architecture-specific deployment target gives dylibs that load wherever
+# the app does: 10.15 on Intel and 11.0 on Apple Silicon,
 # regardless of the build machine. Package.swift and package_app.sh prefer
 # vendor/mtp/ when it exists and fall back to the Homebrew prefixes otherwise.
 #
@@ -19,7 +20,11 @@
 #   Tools/build-mtp-libs.sh --force    # rebuild from scratch
 set -euo pipefail
 
-DEPLOYMENT_TARGET="13.0"   # keep in sync with Package.swift `.macOS(.v13)` / Info.plist
+case "$(uname -m)" in
+    arm64) DEPLOYMENT_TARGET="11.0" ;;
+    x86_64) DEPLOYMENT_TARGET="10.15" ;;
+    *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+esac
 
 LIBUSB_VERSION="1.0.30"
 LIBUSB_FILE="libusb-${LIBUSB_VERSION}.tar.bz2"

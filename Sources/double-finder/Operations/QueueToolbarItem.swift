@@ -170,11 +170,11 @@ final class QueueCompactView: NSView {
         bar.isIndeterminate = false
         bar.usesThreadedAnimation = true
 
-        chevron.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
+        chevron.image = CompatSymbol.image(named: "chevron.down", accessibilityDescription: nil)
         chevron.contentTintColor = .secondaryLabelColor
         chevron.imageScaling = .scaleProportionallyDown
 
-        cancelButton.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: tr("Cancel"))
+        cancelButton.image = CompatSymbol.image(named: "xmark.circle.fill", accessibilityDescription: tr("Cancel"))
         cancelButton.imagePosition = .imageOnly
         cancelButton.isBordered = false
         cancelButton.bezelStyle = .regularSquare
@@ -222,7 +222,7 @@ final class QueueCompactView: NSView {
     }
 
     func update(symbol: String, name: String, fraction: Double?) {
-        icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        icon.image = CompatSymbol.image(named: symbol, accessibilityDescription: nil)
         nameLabel.stringValue = name
         if let f = fraction {
             if spinning { bar.stopAnimation(nil); spinning = false }

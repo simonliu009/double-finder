@@ -23,18 +23,22 @@ let vlcKitSlice = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let hasVLCKit = FileManager.default.fileExists(atPath: vlcKitSlice + "/VLCKit.framework/VLCKit")
 
 // libmtp + libusb for the Android/MTP backend, built by Tools/build-mtp-libs.sh
-// into vendor/mtp/ with the deployment target pinned to 13.0. Listed *before*
+// into vendor/mtp/ with the deployment target pinned to each architecture's
+// oldest supported macOS (10.15 on Intel, 11.0 on Apple Silicon). Listed *before*
 // the Homebrew prefixes so it wins when present; a brew install still works
 // for development, but its bottle only loads on the macOS it was built on or
 // newer (see the script's header), so releases must use the vendored build.
 let mtpPrefix = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     .appendingPathComponent("vendor/mtp").path
+#if arch(arm64)
+let supportedMacOSPlatform: SupportedPlatform = .macOS(.v11)
+#else
+let supportedMacOSPlatform: SupportedPlatform = .macOS(.v10_15)
+#endif
 
 let package = Package(
     name: "double-finder",
-    platforms: [
-        .macOS(.v13)
-    ],
+    platforms: [supportedMacOSPlatform],
     products: [
         // Product name becomes the binary name, which drives the menu-bar app name.
         .executable(name: "Double Finder", targets: ["double-finder"])
@@ -132,7 +136,7 @@ let package = Package(
                     "-L\(mtpPrefix)/lib", "-L/opt/homebrew/lib", "-L/usr/local/lib",
                     // When the Homebrew fallback is used, its libmtp.9.dylib was
                     // built for the *current* macOS and carries a newer
-                    // LC_BUILD_VERSION than this package's 13.0 deployment
+                    // LC_BUILD_VERSION than this package's architecture-specific deployment
                     // target, and ld warns about the mismatch. The project keeps
                     // a zero-warning build, and ld's targeted flags for this
                     // (-no_warn_mismatched_dylibs) are gone in ld-prime, so

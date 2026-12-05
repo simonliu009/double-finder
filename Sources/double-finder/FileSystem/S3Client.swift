@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 struct S3Error: Error, LocalizedError {
@@ -17,6 +18,14 @@ private final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate, @u
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     didSendBodyData bytesSent: Int64, totalBytesSent: Int64,
                     totalBytesExpectedToSend: Int64) {
+        reportTotal(totalBytesSent)
+    }
+
+    func reportCompleted(bytes: Int64) {
+        reportTotal(bytes)
+    }
+
+    private func reportTotal(_ totalBytesSent: Int64) {
         // On a retransmit `totalBytesSent` can reset; clamp the delta to ≥0 so we never
         // report negative progress (the op's fraction is min(1,…)-clamped anyway).
         let delta = max(0, totalBytesSent - lastSent)
@@ -66,7 +75,7 @@ final class S3Client {
         var req = makeSignedRequest(method: method, bucket: bucket, key: key,
                                     query: query, extraHeaders: extraHeaders, payloadHash: hash)
         req.httpBody = body
-        let (data, resp) = try await session.data(for: req)
+        let (data, resp) = try await URLSessionCompatibility.data(for: req, using: session)
         guard let http = resp as? HTTPURLResponse else { throw S3Error(message: "No HTTP response") }
         if !(200...299).contains(http.statusCode) {
             let msg = S3XML.errorMessage(data) ?? "HTTP \(http.statusCode)"
@@ -134,20 +143,36 @@ final class S3Client {
         return data
     }
 
-    /// Downloads to a local path, streaming via `bytes(for:)` so memory stays flat.
-    /// Writes to a `.part` temp file, then atomically renames on success; deletes it
-    /// on failure/cancel. `progress` is called with byte deltas as data arrives.
+    /// Downloads to a local path without buffering the object in memory. Writes to
+    /// a `.part` temp file, then renames on success; deletes it on failure/cancel.
+    /// `progress` reports byte deltas as they arrive (macOS 12+) or after the
+    /// Catalina download task has finished writing its temporary file.
     func getObject(bucket: String, key: String, toLocalPath: String,
                    progress: (@Sendable (Int64) -> Void)? = nil) async throws {
         let req = makeSignedRequest(method: "GET", bucket: bucket, key: key,
                                     payloadHash: S3Client.unsignedPayload)
-        let (stream, resp) = try await session.bytes(for: req)
+        if #available(macOS 12.0, *) {
+            try await getObjectWithAsyncBytes(req, toLocalPath: toLocalPath, progress: progress)
+        } else {
+            try await getObjectWithDownloadTask(req, toLocalPath: toLocalPath, progress: progress)
+        }
+    }
+
+    @available(macOS 12.0, *)
+    private func getObjectWithAsyncBytes(_ request: URLRequest, toLocalPath: String,
+                                         progress: (@Sendable (Int64) -> Void)?) async throws {
+        let (stream, resp) = try await session.bytes(for: request)
         guard let http = resp as? HTTPURLResponse else { throw S3Error(message: "No HTTP response") }
         guard (200...299).contains(http.statusCode) else {
             throw S3Error(message: "HTTP \(http.statusCode)")
         }
         let tmp = toLocalPath + ".part"
-        FileManager.default.createFile(atPath: tmp, contents: nil)
+        if FileManager.default.fileExists(atPath: tmp) {
+            try FileManager.default.removeItem(atPath: tmp)
+        }
+        guard FileManager.default.createFile(atPath: tmp, contents: nil) else {
+            throw S3Error(message: "Cannot create temporary file at \(tmp)")
+        }
         guard let handle = FileHandle(forWritingAtPath: tmp) else {
             throw S3Error(message: "Cannot open \(tmp) for writing")
         }
@@ -156,20 +181,84 @@ final class S3Client {
             for try await byte in stream {
                 buf.append(byte)
                 if buf.count >= (1 << 20) {   // flush ~1 MiB chunks
-                    try handle.write(contentsOf: buf)
+                    try write(buf, to: handle)
                     progress?(Int64(buf.count)); buf.removeAll(keepingCapacity: true)
                 }
             }
-            if !buf.isEmpty { try handle.write(contentsOf: buf); progress?(Int64(buf.count)) }
-            try handle.close()
-            if FileManager.default.fileExists(atPath: toLocalPath) {
-                try FileManager.default.removeItem(atPath: toLocalPath)
-            }
-            try FileManager.default.moveItem(atPath: tmp, toPath: toLocalPath)
+            if !buf.isEmpty { try write(buf, to: handle); progress?(Int64(buf.count)) }
+            try close(handle)
+            try replaceDownloadedFile(temporaryPath: tmp, destinationPath: toLocalPath)
         } catch {
-            try? handle.close()
+            try? close(handle)
             try? FileManager.default.removeItem(atPath: tmp)
             throw error
+        }
+    }
+
+    private func getObjectWithDownloadTask(_ request: URLRequest, toLocalPath: String,
+                                           progress: (@Sendable (Int64) -> Void)?) async throws {
+        let (downloadURL, response) = try await URLSessionCompatibility.download(for: request, using: session)
+        guard let http = response as? HTTPURLResponse else {
+            try? FileManager.default.removeItem(at: downloadURL)
+            throw S3Error(message: "No HTTP response")
+        }
+        guard (200...299).contains(http.statusCode) else {
+            try? FileManager.default.removeItem(at: downloadURL)
+            throw S3Error(message: "HTTP \(http.statusCode)")
+        }
+
+        let temporaryPath = toLocalPath + ".part"
+        do {
+            try Task.checkCancellation()
+            if FileManager.default.fileExists(atPath: temporaryPath) {
+                try FileManager.default.removeItem(atPath: temporaryPath)
+            }
+            try FileManager.default.copyItem(at: downloadURL, to: URL(fileURLWithPath: temporaryPath))
+            try FileManager.default.removeItem(at: downloadURL)
+            let attributes = try FileManager.default.attributesOfItem(atPath: temporaryPath)
+            progress?((attributes[.size] as? NSNumber)?.int64Value ?? 0)
+            try replaceDownloadedFile(temporaryPath: temporaryPath, destinationPath: toLocalPath)
+        } catch {
+            try? FileManager.default.removeItem(at: downloadURL)
+            try? FileManager.default.removeItem(atPath: temporaryPath)
+            throw error
+        }
+    }
+
+    private func replaceDownloadedFile(temporaryPath: String, destinationPath: String) throws {
+        if FileManager.default.fileExists(atPath: destinationPath) {
+            try FileManager.default.removeItem(atPath: destinationPath)
+        }
+        try FileManager.default.moveItem(atPath: temporaryPath, toPath: destinationPath)
+    }
+
+    private func write(_ data: Data, to handle: FileHandle) throws {
+        if #available(macOS 10.15.4, *) {
+            try handle.write(contentsOf: data)
+        } else {
+            try data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+                guard let baseAddress = bytes.baseAddress else { return }
+                var offset = 0
+                while offset < bytes.count {
+                    let written = Darwin.write(handle.fileDescriptor,
+                                               baseAddress.advanced(by: offset), bytes.count - offset)
+                    if written > 0 {
+                        offset += written
+                    } else if written < 0 && errno == EINTR {
+                        continue
+                    } else {
+                        throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+                    }
+                }
+            }
+        }
+    }
+
+    private func close(_ handle: FileHandle) throws {
+        if #available(macOS 10.15.4, *) {
+            try handle.close()
+        } else {
+            handle.closeFile()
         }
     }
 
@@ -270,7 +359,18 @@ final class S3Client {
                                     query: ["partNumber": "\(partNumber)", "uploadId": uploadId],
                                     payloadHash: hash)
         let delegate = UploadProgressDelegate(onDelta: progress)
-        let (data, resp) = try await session.upload(for: req, from: body, delegate: delegate)
+        let data: Data
+        let resp: URLResponse
+        if #available(macOS 12.0, *) {
+            (data, resp) = try await session.upload(for: req, from: body, delegate: delegate)
+        } else {
+            let legacySession = URLSession(configuration: session.configuration,
+                                           delegate: delegate, delegateQueue: nil)
+            defer { legacySession.finishTasksAndInvalidate() }
+            (data, resp) = try await URLSessionCompatibility.upload(for: req, from: body,
+                                                                    using: legacySession)
+            delegate.reportCompleted(bytes: Int64(body.count))
+        }
         guard let http = resp as? HTTPURLResponse else { throw S3Error(message: "No HTTP response") }
         if !(200...299).contains(http.statusCode) {
             let msg = S3XML.errorMessage(data) ?? "HTTP \(http.statusCode)"

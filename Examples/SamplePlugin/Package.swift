@@ -1,6 +1,12 @@
 // swift-tools-version:5.9
 import PackageDescription
 
+#if arch(arm64)
+let supportedMacOSPlatform: SupportedPlatform = .macOS(.v11)
+#else
+let supportedMacOSPlatform: SupportedPlatform = .macOS(.v10_15)
+#endif
+
 // A complete Double Finder plugin: one file system ("Scratch Drive", an
 // in-memory drive), one Lister viewer (CSV as a table) and one command
 // ("Selection Summary"). `build.sh` turns the dylib into a .dfplugin bundle.
@@ -9,7 +15,7 @@ import PackageDescription
 // points at the checkout it lives in.
 let package = Package(
     name: "SamplePlugin",
-    platforms: [.macOS(.v13)],
+    platforms: [supportedMacOSPlatform],
     products: [
         .library(name: "SamplePlugin", type: .dynamic, targets: ["SamplePlugin"])
     ],

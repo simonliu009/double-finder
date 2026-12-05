@@ -143,8 +143,8 @@ final class ToolbarBar: NSView {
     /// the template in the system accent — a low-contrast deep blue in dark mode), so
     /// we colour the image ourselves: light gray in dark mode, accent in light mode.
     private static func tintedSymbol(_ symbol: String, appearance: NSAppearance) -> NSImage {
-        let base = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-            ?? NSImage(systemSymbolName: "questionmark", accessibilityDescription: nil)
+        let base = CompatSymbol.image(named: symbol, accessibilityDescription: nil)
+            ?? CompatSymbol.image(named: "questionmark", accessibilityDescription: nil)
             ?? NSImage()
         let dark = appearance.bestMatch(from: [.darkAqua, .vibrantDark]) != nil
         let tint = dark ? NSColor(white: 0.78, alpha: 1.0) : NSColor.controlAccentColor

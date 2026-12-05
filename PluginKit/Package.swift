@@ -1,6 +1,12 @@
 // swift-tools-version:5.9
 import PackageDescription
 
+#if arch(arm64)
+let supportedMacOSPlatform: SupportedPlatform = .macOS(.v11)
+#else
+let supportedMacOSPlatform: SupportedPlatform = .macOS(.v10_15)
+#endif
+
 // Double Finder's public plugin API, kept in its OWN package so that SwiftPM
 // links it as a real dynamic library: a target inside the app package would be
 // linked statically into the executable, and then every `.dfplugin` bundle
@@ -12,7 +18,7 @@ import PackageDescription
 // Contents/Frameworks, so at runtime there is exactly one copy in the process.
 let package = Package(
     name: "PluginKit",
-    platforms: [.macOS(.v13)],
+    platforms: [supportedMacOSPlatform],
     products: [
         .library(name: "DoubleFinderPluginKit", type: .dynamic, targets: ["DoubleFinderPluginKit"])
     ],

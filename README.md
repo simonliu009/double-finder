@@ -76,12 +76,13 @@ SwiftUI), inspired by the Total Commander workflow.
 
 ## Requirements
 
-- macOS 13 (Ventura) or later
-- Apple Silicon or Intel
+- Intel: macOS 10.15 (Catalina) or later
+- Apple Silicon: macOS 11 (Big Sur) or later
 - `Tools/build-mtp-libs.sh` — required to **build**: compiles libusb + libmtp
   (the Android/MTP backend links them) from the pinned upstream sources into
-  `vendor/mtp/`, with the deployment target held at macOS 13 so the packaged
-  app really runs there. `brew install libmtp` also works for development, but
+  `vendor/mtp/`, with the deployment target set to macOS 10.15 on Intel and
+  11.0 on Apple Silicon so the packaged app runs on both supported baselines.
+  `brew install libmtp` also works for development, but
   a Homebrew bottle only loads on the macOS it was built on or newer, so
   releases must use the script. The packaged `.app` bundles the libraries, so
   end users need nothing.
@@ -99,8 +100,8 @@ Pushing a version tag publishes a release with **two DMGs**
 
 | Download | For |
 |---|---|
-| `Double-Finder-arm64.dmg` | Apple Silicon (M1 and later) |
-| `Double-Finder-x86_64.dmg` | Intel Macs |
+| `Double-Finder-arm64.dmg` | Apple Silicon (macOS 11 or later) |
+| `Double-Finder-x86_64.dmg` | Intel Macs (macOS 10.15 or later) |
 
 They are separate rather than universal for the reason described under
 [Package a distributable `.app`](#package-a-distributable-app).
@@ -132,7 +133,7 @@ obtained on one machine.
 > right-click ▸ Open trick no longer works for unnotarized apps; instead, after
 > that first refusal, open **System Settings ▸ Privacy & Security**, scroll to
 > the Security section and click **Open Anyway** next to Double Finder, then
-> confirm. On macOS 13 and 14, right-click the app ▸ **Open** still works.
+> confirm. On macOS 10.15 through 14, right-click the app ▸ **Open** still works.
 > Alternatively, clear the quarantine flag once and the app opens normally:
 >
 > ```bash

@@ -84,8 +84,8 @@ final class MediaAudioHeader: NSView {
         artwork.imageScaling = .scaleProportionallyUpOrDown
         artwork.imageAlignment = .alignCenter
         artwork.contentTintColor = .tertiaryLabelColor
-        artwork.image = NSImage(systemSymbolName: "music.note", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 96, weight: .light))
+        artwork.image = CompatSymbol.image(named: "music.note", accessibilityDescription: nil,
+                                           pointSize: 96, weight: .light)
         titleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         titleLabel.alignment = .center
         titleLabel.lineBreakMode = .byTruncatingMiddle
@@ -176,7 +176,7 @@ final class MediaControlBar: NSView {
         scrubber.isContinuous = true
         scrubber.target = self
         scrubber.action = #selector(scrubbed(_:))
-        speaker.image = NSImage(systemSymbolName: "speaker.wave.2.fill", accessibilityDescription: nil)
+        speaker.image = CompatSymbol.image(named: "speaker.wave.2.fill", accessibilityDescription: nil)
         speaker.contentTintColor = .secondaryLabelColor
         volume.minValue = 0; volume.maxValue = 100; volume.doubleValue = Double(MediaVolume.value)
         volume.controlSize = .mini
@@ -203,8 +203,9 @@ final class MediaControlBar: NSView {
     }
 
     func setPlaying(_ playing: Bool) {
-        playButton.image = NSImage(systemSymbolName: playing ? "pause.fill" : "play.fill", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
+        playButton.image = CompatSymbol.image(named: playing ? "pause.fill" : "play.fill",
+                                              accessibilityDescription: nil,
+                                              pointSize: 14, weight: .semibold)
     }
 
     func setTime(elapsedMs: Int, durationMs: Int) {

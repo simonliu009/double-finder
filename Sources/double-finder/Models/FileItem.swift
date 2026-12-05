@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import UniformTypeIdentifiers
 
@@ -23,7 +24,8 @@ struct FileItem: Identifiable, Hashable {
         if isSymlink { return "Alias" }
         let ext = (name as NSString).pathExtension
         if ext.isEmpty { return "Document" }
-        if let type = UTType(filenameExtension: ext), let desc = type.localizedDescription {
+        if #available(macOS 11.0, *),
+           let type = UTType(filenameExtension: ext), let desc = type.localizedDescription {
             return desc
         }
         return ext.uppercased() + " file"

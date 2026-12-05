@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 /// General settings pane — three groups: the app's language and the external
 /// programs it hands files to, how the file list starts out, and the one
@@ -51,7 +52,11 @@ final class GeneralSettingsView: SettingsPaneView {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = [.application]
+        if #available(macOS 11.0, *) {
+            panel.allowedContentTypes = [.application]
+        } else {
+            panel.allowedFileTypes = ["app"]
+        }
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         return panel.runModal() == .OK ? panel.url?.path : nil
     }

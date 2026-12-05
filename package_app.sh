@@ -24,7 +24,7 @@ if [ ! -d vendor/VLCKit/VLCKit.xcframework ]; then
 fi
 
 # libmtp + libusb (LGPL-2.1) for the Android/MTP backend, built from source
-# with the deployment target pinned to 13.0 (see Tools/build-mtp-libs.sh for
+# with the deployment target pinned to 10.15 (see Tools/build-mtp-libs.sh for
 # why a Homebrew bottle must not be shipped). Package.swift links vendor/mtp
 # when it exists, but SwiftPM does not notice the directory appearing, so a
 # release binary linked earlier against brew must be relinked: drop it.
@@ -33,7 +33,7 @@ if [ ! -f vendor/mtp/lib/libmtp.9.dylib ]; then
     if Tools/build-mtp-libs.sh; then
         rm -f "$BIN"
     else
-        echo "    !! vendor/mtp build failed — falling back to Homebrew libmtp (release-unsafe on older macOS)"
+        echo "    !! vendor/mtp build failed — falling back to Homebrew libmtp (may require a newer macOS)"
     fi
 fi
 
@@ -153,6 +153,12 @@ fi
 echo "==> Info.plist"
 cp Info.plist "$APPDIR/Contents/Info.plist"
 plutil -replace CFBundleIconFile -string "AppIcon" "$APPDIR/Contents/Info.plist"
+if [ "$HOST_ARCH" = "arm64" ]; then
+    APP_MINIMUM="11.0"
+else
+    APP_MINIMUM="10.15"
+fi
+plutil -replace LSMinimumSystemVersion -string "$APP_MINIMUM" "$APPDIR/Contents/Info.plist"
 
 # The repository Info.plist carries placeholders (0.0.0 / 0); the real version
 # is stamped from git here. CFBundleShortVersionString comes from the newest
@@ -211,10 +217,10 @@ rm -rf "$ICONSET" "$PNG"
 # codesign --deep below re-signs the app and both dylibs.
 echo "==> Bundle libmtp + libusb (Android/MTP backend; LGPL-2.1, dynamically linked)"
 # Prefer the build from Tools/build-mtp-libs.sh: it is compiled with the
-# deployment target pinned to 13.0, whereas a Homebrew bottle carries the
+# deployment target pinned to 10.15, whereas a Homebrew bottle carries the
 # build machine's macOS as its minimum and dyld refuses to load it on anything
 # older ("built for macOS 15.0 which is newer than running OS") — which would
-# sink the whole app on macOS 13/14, Android or not.
+# sink the whole app on older macOS, Android or not.
 if [ -f "vendor/mtp/lib/libmtp.9.dylib" ] && [ -f "vendor/mtp/lib/libusb-1.0.0.dylib" ]; then
     MTP_PREFIX="$PWD/vendor/mtp"; USB_PREFIX="$PWD/vendor/mtp"; MTP_ORIGIN=vendored
 else
@@ -292,18 +298,50 @@ EOF2
     if ! lipo -archs "$APPDIR/Contents/Frameworks/libmtp.9.dylib" | grep -q "$HOST_ARCH"; then
         echo "    !! WARNING: bundled libmtp does not cover $HOST_ARCH — Android support will fail"
     fi
-    # dyld refuses a dylib whose minimum macOS is newer than the running one,
-    # so a bundled library newer than the app's own deployment target silently
-    # raises the app's real minimum. Compare each against the executable.
-    APP_MINOS="$(otool -l "$APPDIR/Contents/MacOS/$APP" | grep -A3 -m1 LC_BUILD_VERSION | awk '/minos/{print $2}')"
-    for lib in libmtp.9.dylib libusb-1.0.0.dylib; do
-        LIB_MINOS="$(otool -l "$APPDIR/Contents/Frameworks/$lib" | grep -A3 -m1 LC_BUILD_VERSION | awk '/minos/{print $2}')"
+    # Every bundled binary must be loadable on the app's architecture-specific
+    # minimum (10.15 on Intel, 11.0 on Apple Silicon). A newer library silently
+    # raises the app's real minimum, even when Info.plist claims otherwise.
+    minos() {
+        otool -l "$1" | awk '
+            /cmd LC_BUILD_VERSION/ { mode = "build"; next }
+            /cmd LC_VERSION_MIN_MACOSX/ { mode = "legacy"; next }
+            mode == "build" && $1 == "minos" { print $2; exit }
+            mode == "legacy" && $1 == "version" { print $2; exit }
+        '
+    }
+    APP_MINOS="$(minos "$APPDIR/Contents/MacOS/$APP")"
+    if [ "$APP_MINOS" != "$APP_MINIMUM" ]; then
+        echo "ERROR: app minimum is $APP_MINOS, expected macOS $APP_MINIMUM for $HOST_ARCH"
+        exit 1
+    fi
+    for lib in libmtp.9.dylib libusb-1.0.0.dylib libDoubleFinderPluginKit.dylib; do
+        LIB_MINOS="$(minos "$APPDIR/Contents/Frameworks/$lib")"
+        if [ -z "$LIB_MINOS" ]; then
+            echo "ERROR: cannot determine the minimum macOS version for $lib"
+            exit 1
+        fi
         if [ "$(printf '%s\n%s\n' "$APP_MINOS" "$LIB_MINOS" | sort -V | tail -1)" != "$APP_MINOS" ]; then
-            echo "    !! WARNING: $lib requires macOS $LIB_MINOS but the app declares $APP_MINOS —"
-            echo "       the app will not launch on macOS < $LIB_MINOS. Use Tools/build-mtp-libs.sh for releases."
+            echo "ERROR: $lib requires macOS $LIB_MINOS, newer than the app's $APP_MINOS"
+            exit 1
         fi
     done
-    echo "    minimum macOS: app $APP_MINOS, libmtp $(otool -l "$APPDIR/Contents/Frameworks/libmtp.9.dylib" | grep -A3 -m1 LC_BUILD_VERSION | awk '/minos/{print $2}')"
+    if [ "$VLCKIT_BUNDLED" = 1 ]; then
+        VLC_MINOS="$(minos "$APPDIR/Contents/Frameworks/VLCKit.framework/Versions/A/VLCKit")"
+        if [ -z "$VLC_MINOS" ]; then
+            echo "ERROR: cannot determine the minimum macOS version for VLCKit"
+            exit 1
+        fi
+        if [ "$(printf '%s\n%s\n' "$APP_MINOS" "$VLC_MINOS" | sort -V | tail -1)" != "$APP_MINOS" ]; then
+            echo "ERROR: VLCKit requires macOS $VLC_MINOS, newer than the app's $APP_MINOS"
+            exit 1
+        fi
+    fi
+    PLIST_MINOS="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APPDIR/Contents/Info.plist")"
+    if [ "$PLIST_MINOS" != "$APP_MINIMUM" ]; then
+        echo "ERROR: Info.plist minimum is $PLIST_MINOS, expected macOS $APP_MINIMUM for $HOST_ARCH"
+        exit 1
+    fi
+    echo "    minimum macOS: app $APP_MINOS, Info.plist $PLIST_MINOS"
 else
     echo "    !! libmtp/libusb not found — the app will NOT launch (run Tools/build-mtp-libs.sh)"
     echo "       looked for: $MTP_LIB"

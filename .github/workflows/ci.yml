@@ -49,10 +49,11 @@ jobs:
 
       # libmtp (+ libusb) back the Android/MTP filesystem; without them the
       # whole package fails to compile. Built from the pinned upstream sources
-      # with the deployment target forced to 13.0 (cached per arch + script
+      # with the deployment target forced to 10.15 on Intel and 11.0 on Apple
+      # Silicon (cached per arch + script
       # hash): a Homebrew bottle would carry the runner's own macOS (15) as its
-      # minimum, and dyld refuses to load such a dylib on 13/14 — which would
-      # sink the whole app on the versions the README promises.
+      # minimum, and dyld refuses to load such a dylib on older macOS — which
+      # would sink the whole app on the versions the README promises.
       - name: Cache libmtp + libusb
         uses: actions/cache@v6
         with:
@@ -147,16 +148,36 @@ jobs:
             || { echo "bundled libmtp does not cover ${{ matrix.arch }}"; exit 1; }
           # Every bundled dylib must load on the app's own minimum macOS: dyld
           # rejects a library built for a newer macOS than the running one, so a
-          # libmtp with minos 15.0 would make the whole app fail on 13/14.
-          minos() { otool -l "$1" | grep -A3 -m1 LC_BUILD_VERSION | awk '/minos/{print $2}'; }
+          # libmtp with minos 15.0 would make the whole app fail on older macOS.
+          minos() {
+            otool -l "$1" | awk '
+              /cmd LC_BUILD_VERSION/ { mode = "build"; next }
+              /cmd LC_VERSION_MIN_MACOSX/ { mode = "legacy"; next }
+              mode == "build" && $1 == "minos" { print $2; exit }
+              mode == "legacy" && $1 == "version" { print $2; exit }
+            '
+          }
           APP_MIN="$(minos "$APP/Contents/MacOS/Double Finder")"
           echo "minimum macOS: app $APP_MIN"
+          [ -n "$APP_MIN" ] || { echo "cannot determine the app's minimum macOS version"; exit 1; }
+          if [ "${{ matrix.arch }}" = "arm64" ]; then EXPECTED_MIN="11.0"; else EXPECTED_MIN="10.15"; fi
+          [ "$APP_MIN" = "$EXPECTED_MIN" ] || { echo "app minimum is $APP_MIN, expected $EXPECTED_MIN"; exit 1; }
           for lib in libmtp.9.dylib libusb-1.0.0.dylib libDoubleFinderPluginKit.dylib; do
             LIB_MIN="$(minos "$APP/Contents/Frameworks/$lib")"
             echo "minimum macOS: $lib $LIB_MIN"
+            [ -n "$LIB_MIN" ] || { echo "cannot determine $lib's minimum macOS version"; exit 1; }
             [ "$(printf '%s\n%s\n' "$APP_MIN" "$LIB_MIN" | sort -V | tail -1)" = "$APP_MIN" ] \
               || { echo "$lib requires macOS $LIB_MIN, newer than the app's $APP_MIN"; exit 1; }
           done
+          if [ -f "$APP/Contents/Frameworks/VLCKit.framework/Versions/A/VLCKit" ]; then
+            VLC_MIN="$(minos "$APP/Contents/Frameworks/VLCKit.framework/Versions/A/VLCKit")"
+            echo "minimum macOS: VLCKit $VLC_MIN"
+            [ -n "$VLC_MIN" ] || { echo "cannot determine VLCKit's minimum macOS version"; exit 1; }
+            [ "$(printf '%s\n%s\n' "$APP_MIN" "$VLC_MIN" | sort -V | tail -1)" = "$APP_MIN" ] \
+              || { echo "VLCKit requires macOS $VLC_MIN, newer than the app's $APP_MIN"; exit 1; }
+          fi
+          PLIST_MIN="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP/Contents/Info.plist")"
+          [ "$PLIST_MIN" = "$EXPECTED_MIN" ] || { echo "Info.plist minimum is $PLIST_MIN, expected $EXPECTED_MIN"; exit 1; }
           hdiutil detach /tmp/dfdmg -quiet
 
       - uses: actions/upload-artifact@v7
@@ -279,13 +300,13 @@ jobs:
 
           | Download | For |
           |---|---|
-          | \`Double-Finder-arm64.dmg\` | Apple Silicon (M1 and later) |
-          | \`Double-Finder-x86_64.dmg\` | Intel Macs |
+          | \`Double-Finder-arm64.dmg\` | Apple Silicon (macOS 11 or later) |
+          | \`Double-Finder-x86_64.dmg\` | Intel Macs (macOS 10.15 or later) |
           | \`DoubleFinderPluginKit-SDK-*.zip\` | Plugin developers: the PluginKit package, a plugin template + scaffolder, the development guide and the sample plugin |
 
           They are separate rather than universal because the Android/MTP backend links libmtp, and Homebrew publishes it for arm64 only — the other half of a universal library can't be produced on a single machine.
 
-          Drag **Double Finder.app** to /Applications. The build is ad-hoc signed, not notarized, so macOS refuses the first launch. On macOS 15 and later, open **System Settings → Privacy & Security** after that refusal and click **Open Anyway** (right-click → Open no longer works there); on macOS 13 and 14, right-click the app → **Open**. Or clear the quarantine flag once: \`xattr -dr com.apple.quarantine \"/Applications/Double Finder.app\"\`.
+          Drag **Double Finder.app** to /Applications. The build is ad-hoc signed, not notarized, so macOS refuses the first launch. On macOS 15 and later, open **System Settings → Privacy & Security** after that refusal and click **Open Anyway** (right-click → Open no longer works there); on macOS 10.15 through 14, right-click the app → **Open**. Or clear the quarantine flag once: \`xattr -dr com.apple.quarantine \"/Applications/Double Finder.app\"\`.
 
           The \`libmtp-*.tar.gz\` and \`libusb-*.tar.bz2\` assets are the unmodified upstream sources of the two LGPL-2.1 libraries bundled inside the app (Android/MTP support), provided here as required by the LGPL. See \`THIRD-PARTY.md\` in the app's Resources folder."
 
