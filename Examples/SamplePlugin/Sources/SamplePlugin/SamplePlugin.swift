@@ -307,13 +307,13 @@ final class PAKSession: PluginArchiveSession {
 
     init(url: URL) throws {
         handle = try FileHandle(forReadingFrom: url)
-        let header = try handle.read(upToCount: 12) ?? Data()
+        let header = try handle.readCompatible(upToCount: 12)
         guard header.count == 12, header.prefix(4) == Data("PACK".utf8) else {
             throw PluginError.failed("Not a PAK file")
         }
         let dirOffset = header.le32(at: 4), dirSize = header.le32(at: 8)
         try handle.seek(toOffset: UInt64(dirOffset))
-        let dir = try handle.read(upToCount: Int(dirSize)) ?? Data()
+        let dir = try handle.readCompatible(upToCount: Int(dirSize))
         guard dir.count == Int(dirSize), dirSize % 64 == 0 else { throw PluginError.failed("Corrupt PAK directory") }
         for i in stride(from: 0, to: dir.count, by: 64) {
             let nameBytes = dir[dir.startIndex + i ..< dir.startIndex + i + 56].prefix { $0 != 0 }
@@ -331,11 +331,20 @@ final class PAKSession: PluginArchiveSession {
             throw PluginError.failed("No such entry: \(entryPath)")
         }
         try handle.seek(toOffset: UInt64(e.offset))
-        let data = try handle.read(upToCount: Int(e.size)) ?? Data()
+        let data = try handle.readCompatible(upToCount: Int(e.size))
         try data.write(to: localURL)
     }
 
     func close() { try? handle.close() }
+}
+
+private extension FileHandle {
+    func readCompatible(upToCount count: Int) throws -> Data {
+        if #available(macOS 10.15.4, *) {
+            return try read(upToCount: count) ?? Data()
+        }
+        return readData(ofLength: count)
+    }
 }
 
 private extension Data {
