@@ -121,8 +121,9 @@ swift build -c release
 
 This builds for **the architecture of the machine you run it on** (arm64 on
 Apple Silicon, x86_64 on Intel), draws the icon, bundles `libmtp`/`libusb` and
-the VLCKit framework (fetched on demand, thinned to that architecture), and
-ad-hoc code-signs the bundle. It is no
+the VLCKit framework (fetched on demand, thinned to that architecture), embeds
+the Swift runtimes needed by older macOS versions, and ad-hoc code-signs the
+bundle. It is no
 longer universal: Homebrew ships a single arm64 bottle for libmtp and builds
 every other platform from source, so both halves of a universal dylib can't be
 obtained on one machine.

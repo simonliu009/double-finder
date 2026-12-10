@@ -186,6 +186,23 @@ plutil -replace CFBundleVersion -string "$BUILD_NUM" "$APPDIR/Contents/Info.plis
 plutil -replace DFGitRevision -string "$GIT_REV" "$APPDIR/Contents/Info.plist"
 echo "    $SHORT_VER ($BUILD_NUM) $GIT_REV"
 
+# Swift concurrency is back-deployed as a dylib for deployment targets older
+# than macOS 12. SwiftPM doesn't embed it when we assemble the .app manually,
+# and macOS 11/Catalina don't provide it in /usr/lib/swift. Copy the runtime
+# used by both the executable and PluginKit into the app before the icon export
+# below runs the executable on the build host.
+echo "==> Bundle Swift runtime libraries"
+SWIFT_FRAMEWORKS="$APPDIR/Contents/Frameworks"
+xcrun swift-stdlib-tool --copy --platform macosx \
+    --scan-executable "$APPDIR/Contents/MacOS/$APP" \
+    --scan-executable "$SWIFT_FRAMEWORKS/libDoubleFinderPluginKit.dylib" \
+    --destination "$SWIFT_FRAMEWORKS"
+if [ ! -f "$SWIFT_FRAMEWORKS/libswift_Concurrency.dylib" ]; then
+    echo "ERROR: libswift_Concurrency.dylib was not embedded; this app cannot run on macOS versions before 12"
+    exit 1
+fi
+echo "    bundled libswift_Concurrency.dylib"
+
 # The icon export below RUNS the binary, and the rpath added for the PluginKit
 # dylib above already invalidated the linker's ad-hoc signature — macOS then
 # refuses to exec it ("Killed: 9"). Re-sign before running it; the final

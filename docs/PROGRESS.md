@@ -7,3 +7,8 @@
 - Updated user and plugin developer documentation to describe architecture-specific macOS requirements.
 - Replaced post-10.15.0 FileHandle and macOS 11/12-only calls with compatible fallbacks after CI exposed deployment-target availability errors.
 - Added a Catalina 10.15.0-compatible FileHandle read path to the Plugin SDK sample after its SDK validation build exposed newer API calls.
+
+## 2026-12-11
+
+- Bundled the Swift concurrency runtime in distributable apps so Intel macOS 10.15+ and Apple Silicon macOS 11 can launch the app without a system-provided copy.
+- Added release-package checks for the embedded Swift runtime and its minimum macOS deployment target.
