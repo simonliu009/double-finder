@@ -12,3 +12,5 @@
 
 - Bundled the Swift concurrency runtime in distributable apps so Intel macOS 10.15+ and Apple Silicon macOS 11 can launch the app without a system-provided copy.
 - Added release-package checks for the embedded Swift runtime and its minimum macOS deployment target.
+- 增加按现有版本 tag 手动重建并发布的入口，避免移动已发布 tag。
+- arm64 的 libswiftCore 未记录最低系统版本时，按 macOS 11 架构下限进行打包校验。

@@ -5,15 +5,21 @@ on:
     # Releases are tagged bare ("1.0.10"), not "v1.0.10" — the second pattern is
     # the one that actually fires; "v*" only covers the very first tag ever cut.
     tags: ["v*", "[0-9]*"]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to rebuild and publish
+        required: true
+        type: string
 
 # Needed to create/update releases and their tags.
 permissions:
   contents: write
 
-# A newer push to the same tag supersedes an in-flight one, so two runs
+# A newer run for the same release tag supersedes an in-flight one, so two runs
 # never race to publish the same version.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -35,6 +41,8 @@ jobs:
             runner: macos-15-intel
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.sha }}
 
       # The codebase uses Swift 6-era syntax (`: @preconcurrency Protocol`,
       # `nonisolated(unsafe)`) that older bundled Xcodes reject.
@@ -99,6 +107,7 @@ jobs:
       # clone has neither.
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.sha }}
           fetch-depth: 0
 
       - uses: maxim-lobanov/setup-xcode@v1
@@ -182,7 +191,17 @@ jobs:
             [ -f "$lib" ] || continue
             LIB_MIN="$(minos "$lib")"
             echo "minimum macOS: $(basename "$lib") $LIB_MIN"
-            [ -n "$LIB_MIN" ] || { echo "cannot determine $(basename "$lib") minimum macOS version"; exit 1; }
+            if [ -z "$LIB_MIN" ]; then
+              if [ "${{ matrix.arch }}" = "arm64" ] && [ "$(basename "$lib")" = "libswiftCore.dylib" ]; then
+                # Xcode's arm64 libswiftCore has no macOS minimum-version load
+                # command. arm64 itself requires macOS 11 or later; retain the
+                # explicit minimum-version checks for every runtime that reports it.
+                echo "libswiftCore has no recorded minimum; arm64 platform floor is macOS 11.0"
+                continue
+              fi
+              echo "cannot determine $(basename "$lib") minimum macOS version"
+              exit 1
+            fi
             [ "$(printf '%s\n%s\n' "$APP_MIN" "$LIB_MIN" | sort -V | tail -1)" = "$APP_MIN" ] \
               || { echo "$(basename "$lib") requires macOS $LIB_MIN, newer than the app's $APP_MIN"; exit 1; }
           done
@@ -236,6 +255,7 @@ jobs:
       # Full history + tags: package_sdk.sh versions the zip from `git describe`.
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.sha }}
           fetch-depth: 0
 
       - uses: maxim-lobanov/setup-xcode@v1
@@ -309,6 +329,7 @@ jobs:
           # This job never checks out the source (it only needs the artifacts),
           # so gh can't infer the repo from a git remote — pass it explicitly.
           GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
           ls -lh dist
@@ -327,7 +348,7 @@ jobs:
 
           The \`libmtp-*.tar.gz\` and \`libusb-*.tar.bz2\` assets are the unmodified upstream sources of the two LGPL-2.1 libraries bundled inside the app (Android/MTP support), provided here as required by the LGPL. See \`THIRD-PARTY.md\` in the app's Resources folder."
 
-          TAG="${GITHUB_REF#refs/tags/}"
+          TAG="$RELEASE_TAG"
           # The release may already exist (cut by hand before the tag was
           # pushed) — attach the DMGs to it instead of failing.
           if gh release view "$TAG" >/dev/null 2>&1; then
