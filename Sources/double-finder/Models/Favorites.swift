@@ -79,6 +79,49 @@ enum Favorites {
         setItems(items().filter { $0.path != path })
     }
 
+    /// Moves a favorite to an insertion point among favorites with the same
+    /// group. Other entries keep their positions in the stored list.
+    @discardableResult
+    static func moveFavorite(path: String, inGroup group: String, to insertionIndex: Int) -> Bool {
+        var stored = items()
+        let slots = stored.indices.filter { stored[$0].group == group }
+        var siblings = slots.map { stored[$0] }
+        guard let sourceIndex = siblings.firstIndex(where: { $0.path == path }) else { return false }
+
+        let moved = siblings.remove(at: sourceIndex)
+        let targetIndex = min(max(insertionIndex - (sourceIndex < insertionIndex ? 1 : 0), 0), siblings.count)
+        siblings.insert(moved, at: targetIndex)
+        guard siblings != slots.map({ stored[$0] }) else { return true }
+
+        for (slot, favorite) in zip(slots, siblings) {
+            stored[slot] = favorite
+        }
+        setItems(stored)
+        return true
+    }
+
+    /// Reorders groups in their displayed order without changing membership,
+    /// member order, or the stored positions of ungrouped favorites.
+    @discardableResult
+    static func moveGroup(_ group: String, to insertionIndex: Int) -> Bool {
+        var stored = items()
+        var groups = grouped().groups.map { $0.name }
+        guard let sourceIndex = groups.firstIndex(of: group) else { return false }
+
+        let moved = groups.remove(at: sourceIndex)
+        let targetIndex = min(max(insertionIndex - (sourceIndex < insertionIndex ? 1 : 0), 0), groups.count)
+        groups.insert(moved, at: targetIndex)
+        guard groups != grouped().groups.map({ $0.name }) else { return true }
+
+        let groupSlots = stored.indices.filter { !stored[$0].group.isEmpty }
+        let reorderedMembers = groups.flatMap { name in stored.filter { $0.group == name } }
+        for (slot, favorite) in zip(groupSlots, reorderedMembers) {
+            stored[slot] = favorite
+        }
+        setItems(stored)
+        return true
+    }
+
     /// Splits into top-level entries and groups, groups ordered by first
     /// appearance and members keeping stored order.
     static func grouped() -> (top: [FavoriteItem], groups: [(name: String, items: [FavoriteItem])]) {

@@ -21,6 +21,8 @@ private final class FavoritesSidebarEntry: NSObject {
 
 /// A persistent navigation column for the user's folder favorites.
 final class FavoritesSidebarView: NSView {
+    private static let dragType = NSPasteboard.PasteboardType("com.doublefinder.favorites-sidebar-row")
+
     var onSelect: ((String) -> Void)?
     var onCollapse: (() -> Void)?
     var onAddCurrentFolder: (() -> Void)?
@@ -87,6 +89,8 @@ final class FavoritesSidebarView: NSView {
         outlineView.dataSource = self
         outlineView.delegate = self
         outlineView.autoresizesOutlineColumn = true
+        outlineView.registerForDraggedTypes([Self.dragType])
+        outlineView.setDraggingSourceOperationMask(.move, forLocal: true)
 
         scrollView.hasVerticalScroller = true
         scrollView.borderType = .noBorder
@@ -185,6 +189,97 @@ extension FavoritesSidebarView: NSOutlineViewDataSource {
         guard let entry = item as? FavoritesSidebarEntry else { return false }
         if case .group = entry.content { return true }
         return false
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> NSPasteboardWriting? {
+        guard let entry = item as? FavoritesSidebarEntry else { return nil }
+        let payload: [String: String]
+        switch entry.content {
+        case .favorite(let favorite):
+            payload = ["kind": "favorite", "value": favorite.path]
+        case .group(let group):
+            payload = ["kind": "group", "value": group.name]
+        }
+
+        let pasteboardItem = NSPasteboardItem()
+        pasteboardItem.setPropertyList(payload, forType: Self.dragType)
+        return pasteboardItem
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo,
+                     proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
+        guard index >= 0, let payload = dragPayload(from: info.draggingPasteboard) else { return [] }
+
+        switch payload.kind {
+        case "favorite":
+            guard let moving = Favorites.items().first(where: { $0.path == payload.value }) else { return [] }
+            let targetGroup: String
+            let siblingCount: Int
+            if let parent = item as? FavoritesSidebarEntry {
+                switch parent.content {
+                case .group(let group):
+                    targetGroup = group.name
+                    siblingCount = group.items.count
+                case .favorite(let favorite):
+                    targetGroup = favorite.group
+                    siblingCount = Favorites.items().filter { $0.group == targetGroup }.count
+                }
+            } else {
+                targetGroup = ""
+                siblingCount = Favorites.grouped().top.count
+            }
+            guard moving.group == targetGroup, index <= siblingCount else { return [] }
+
+        case "group":
+            guard item == nil else { return [] }
+            let grouped = Favorites.grouped()
+            let groupIndex = index - grouped.top.count
+            guard grouped.groups.contains(where: { $0.name == payload.value }),
+                  groupIndex >= 0, groupIndex <= grouped.groups.count else { return [] }
+
+        default:
+            return []
+        }
+
+        outlineView.setDropItem(item, dropChildIndex: index)
+        return .move
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, acceptDrop info: NSDraggingInfo,
+                     item: Any?, childIndex index: Int) -> Bool {
+        guard index >= 0, let payload = dragPayload(from: info.draggingPasteboard) else { return false }
+        switch payload.kind {
+        case "favorite":
+            guard let moving = Favorites.items().first(where: { $0.path == payload.value }) else { return false }
+            let targetIndex: Int
+            let group: String
+            if let parent = item as? FavoritesSidebarEntry,
+               case .group(let targetGroup) = parent.content {
+                group = targetGroup.name
+                targetIndex = index
+            } else if let parent = item as? FavoritesSidebarEntry,
+                      case .favorite(let targetFavorite) = parent.content {
+                group = targetFavorite.group
+                targetIndex = index
+            } else {
+                group = ""
+                targetIndex = index
+            }
+            guard moving.group == group else { return false }
+            return Favorites.moveFavorite(path: moving.path, inGroup: group, to: targetIndex)
+        case "group":
+            guard item == nil else { return false }
+            let topCount = Favorites.grouped().top.count
+            return Favorites.moveGroup(payload.value, to: index - topCount)
+        default:
+            return false
+        }
+    }
+
+    private func dragPayload(from pasteboard: NSPasteboard) -> (kind: String, value: String)? {
+        guard let payload = pasteboard.propertyList(forType: Self.dragType) as? [String: String],
+              let kind = payload["kind"], let value = payload["value"] else { return nil }
+        return (kind, value)
     }
 }
 
