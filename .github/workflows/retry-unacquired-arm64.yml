@@ -1,0 +1,40 @@
+name: Retry unacquired arm64 runner
+
+on:
+  workflow_run:
+    workflows: ["Recover arm64 release"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 12
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect a runner acquisition cancellation
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          jobs="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100")"
+          unstarted="$(jq '[.jobs[] | select(.name == "Package arm64" and .conclusion == "cancelled" and (.steps | length) == 0)] | length' <<< "$jobs")"
+          if [ "$unstarted" -eq 1 ]; then
+            echo "retry=true" >> "$GITHUB_OUTPUT"
+            echo "Package arm64 never acquired a runner; retrying after attempt ${{ github.event.workflow_run.run_attempt }}."
+          else
+            echo "retry=false" >> "$GITHUB_OUTPUT"
+            echo "The arm64 package started or failed in a step; no automatic retry."
+          fi
+
+      - name: Rerun arm64 recovery workflow
+        if: steps.detect.outputs.retry == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: gh run rerun "$RUN_ID" --repo "$GH_REPO"
