@@ -28,7 +28,7 @@ enum SettingsReset {
         "panels": [
             "VisibleColumns", "ColumnWidths",
             "ShowDriveBar", "ShowDriveDropdown", "ShowCommandLine", "ShowFunctionKeyBar",
-            "LeftShowHidden", "RightShowHidden", "NavigationSidebarMode",
+            "LeftShowHidden", "RightShowHidden", "NavigationSidebarMode", "NavigationSidebarWidth",
         ],
         "toolbar": [
             "ToolbarButtonIDs",

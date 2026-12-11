@@ -15,8 +15,9 @@ class MainViewController: NSViewController {
     private var sidebarContainer: NSView!
     private var favoritesSidebarView: FavoritesSidebarView!
     private var treeView: DirectoryTreeView!
+    private var sidebarResizeHandle: SidebarResizeHandle!
     private var sidebarWidthConstraint: NSLayoutConstraint!
-    private var splitLeadingSidebarConstraint: NSLayoutConstraint!
+    private var splitLeadingResizeHandleConstraint: NSLayoutConstraint!
     private var splitLeadingWindowConstraint: NSLayoutConstraint!
     /// The two foldable bottom bars (View ▸ Show Command Line / Show Function
     /// Key Bar, or Settings ▸ Panels).
@@ -151,6 +152,17 @@ class MainViewController: NSViewController {
         sidebarContainer.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(sidebarContainer)
 
+        sidebarResizeHandle = SidebarResizeHandle(frame: .zero)
+        sidebarResizeHandle.translatesAutoresizingMaskIntoConstraints = false
+        sidebarResizeHandle.currentWidth = AppSettings.navigationSidebarWidth
+        sidebarResizeHandle.onWidthChanged = { [weak self] width in
+            guard let self = self else { return }
+            self.sidebarWidthConstraint.constant = width
+            AppSettings.navigationSidebarWidth = width
+            self.view.layoutSubtreeIfNeeded()
+        }
+        view.addSubview(sidebarResizeHandle)
+
         favoritesSidebarView = FavoritesSidebarView()
         favoritesSidebarView.translatesAutoresizingMaskIntoConstraints = false
         favoritesSidebarView.onSelect = { [weak self] path in self?.navigateActive(to: path) }
@@ -191,6 +203,11 @@ class MainViewController: NSViewController {
             sidebarContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             sidebarContainer.bottomAnchor.constraint(equalTo: commandLineBar.topAnchor),
 
+            sidebarResizeHandle.leadingAnchor.constraint(equalTo: sidebarContainer.trailingAnchor),
+            sidebarResizeHandle.topAnchor.constraint(equalTo: sidebarContainer.topAnchor),
+            sidebarResizeHandle.bottomAnchor.constraint(equalTo: sidebarContainer.bottomAnchor),
+            sidebarResizeHandle.widthAnchor.constraint(equalToConstant: SidebarResizeHandle.handleWidth),
+
             favoritesSidebarView.topAnchor.constraint(equalTo: sidebarContainer.topAnchor),
             favoritesSidebarView.leadingAnchor.constraint(equalTo: sidebarContainer.leadingAnchor),
             favoritesSidebarView.trailingAnchor.constraint(equalTo: sidebarContainer.trailingAnchor),
@@ -221,9 +238,9 @@ class MainViewController: NSViewController {
         functionKeyHeight.isActive = true
         functionKeyFold = CollapsibleBar(view: functionKeyBar, height: functionKeyHeight,
                                          fullHeight: Self.functionKeyBarHeight)
-        sidebarWidthConstraint = sidebarContainer.widthAnchor.constraint(equalToConstant: 220)
+        sidebarWidthConstraint = sidebarContainer.widthAnchor.constraint(equalToConstant: AppSettings.navigationSidebarWidth)
         sidebarWidthConstraint.isActive = true
-        splitLeadingSidebarConstraint = splitView.leadingAnchor.constraint(equalTo: sidebarContainer.trailingAnchor)
+        splitLeadingResizeHandleConstraint = splitView.leadingAnchor.constraint(equalTo: sidebarResizeHandle.trailingAnchor)
         splitLeadingWindowConstraint = splitView.leadingAnchor.constraint(equalTo: view.leadingAnchor)
         applyNavigationSidebarMode(AppSettings.navigationSidebarMode)
         // No animation on the way in — the window is still being built.
@@ -249,10 +266,13 @@ class MainViewController: NSViewController {
 
     private func applyNavigationSidebarMode(_ mode: NavigationSidebarMode) {
         AppSettings.navigationSidebarMode = mode
-        sidebarWidthConstraint?.constant = 220
-        splitLeadingSidebarConstraint?.isActive = mode != .hidden
+        let sidebarWidth = AppSettings.navigationSidebarWidth
+        sidebarWidthConstraint?.constant = sidebarWidth
+        sidebarResizeHandle?.currentWidth = sidebarWidth
+        splitLeadingResizeHandleConstraint?.isActive = mode != .hidden
         splitLeadingWindowConstraint?.isActive = mode == .hidden
         sidebarContainer?.isHidden = mode == .hidden
+        sidebarResizeHandle?.isHidden = mode == .hidden
         favoritesSidebarView?.isHidden = mode != .favorites
         treeView?.isHidden = mode != .directoryTree
         if mode == .directoryTree {

@@ -40,6 +40,10 @@ enum NavigationSidebarMode: String {
 
 /// Persistent app-level toggles.
 enum AppSettings {
+    static let defaultNavigationSidebarWidth: CGFloat = 220
+    static let minimumNavigationSidebarWidth: CGFloat = 140
+    static let maximumNavigationSidebarWidth: CGFloat = 420
+
     /// Which left navigation column is open. Favorites is shown on first launch.
     static var navigationSidebarMode: NavigationSidebarMode {
         get {
@@ -47,6 +51,21 @@ enum AppSettings {
                 ?? .favorites
         }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "NavigationSidebarMode") }
+    }
+
+    /// Width of the navigation column, shared by Favorites and Directory Tree.
+    static var navigationSidebarWidth: CGFloat {
+        get {
+            guard UserDefaults.standard.object(forKey: "NavigationSidebarWidth") != nil else {
+                return defaultNavigationSidebarWidth
+            }
+            let stored = CGFloat(UserDefaults.standard.double(forKey: "NavigationSidebarWidth"))
+            return min(max(stored, minimumNavigationSidebarWidth), maximumNavigationSidebarWidth)
+        }
+        set {
+            let clamped = min(max(newValue, minimumNavigationSidebarWidth), maximumNavigationSidebarWidth)
+            UserDefaults.standard.set(Double(clamped), forKey: "NavigationSidebarWidth")
+        }
     }
 
     static var colorByType: Bool {
