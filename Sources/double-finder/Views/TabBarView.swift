@@ -31,6 +31,7 @@ final class TabBarView: NSView {
     var onToggleFolderLock: ((Int) -> Void)?
 
     private let stack = NSStackView()
+    private let newTabButton = NSButton()
 
     // Last configuration, so the tabs can be rebuilt (re-resolving their
     // appearance-dependent pill colors) when the effective appearance changes.
@@ -46,11 +47,24 @@ final class TabBarView: NSView {
         stack.edgeInsets = NSEdgeInsets(top: 2, left: 4, bottom: 2, right: 4)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+        newTabButton.title = "+"
+        newTabButton.font = .systemFont(ofSize: 15, weight: .medium)
+        newTabButton.bezelStyle = .texturedRounded
+        newTabButton.toolTip = tr("New Tab")
+        newTabButton.target = self
+        newTabButton.action = #selector(newTabClicked)
+        newTabButton.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(newTabButton)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: newTabButton.leadingAnchor, constant: -2),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
             stack.heightAnchor.constraint(equalTo: heightAnchor, constant: -4),
+
+            newTabButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            newTabButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            newTabButton.widthAnchor.constraint(equalToConstant: 22),
+            newTabButton.heightAnchor.constraint(equalToConstant: 20),
         ])
     }
 
@@ -79,6 +93,10 @@ final class TabBarView: NSView {
         for (i, info) in tabs.enumerated() {
             stack.addArrangedSubview(makeTab(info: info, index: i, active: i == active))
         }
+    }
+
+    func relocalize() {
+        newTabButton.toolTip = tr("New Tab")
     }
 
     private func makeTab(info: TabInfo, index: Int, active: Bool) -> NSView {
@@ -174,4 +192,5 @@ final class TabBarView: NSView {
 
     @objc private func tabClicked(_ sender: NSButton) { onSelect?(sender.tag) }
     @objc private func closeClicked(_ sender: NSButton) { onClose?(sender.tag) }
+    @objc private func newTabClicked() { onNewTab?() }
 }

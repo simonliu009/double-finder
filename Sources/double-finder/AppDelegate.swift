@@ -4,6 +4,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var windowController: MainWindowController!
     private var appState: AppState!
     private weak var favoritesMenu: NSMenu?
+    private weak var viewMenu: NSMenu?
+    private weak var favoritesSidebarMenuItem: NSMenuItem?
     private weak var terminalAppMenu: NSMenu?
     private weak var pluginsMenu: NSMenu?
     private var helpKeyMonitor: Any?
@@ -233,6 +235,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // View — list style, sorting/visibility toggles, side panes, chrome.
         let viewMenu = NSMenu(title: tr("View"))
+        viewMenu.delegate = self
+        self.viewMenu = viewMenu
         viewMenu.addItem(item("Full View", #selector(menuViewFull), "1", [.command], .viewFull))
         viewMenu.addItem(item("Brief View", #selector(menuViewBrief), "2", [.command], .viewBrief))
         viewMenu.addItem(item("Thumbnails", #selector(menuViewThumbnails), "3", [.command], .viewThumbnails))
@@ -242,6 +246,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         viewMenu.addItem(item("Show Hidden Files", #selector(menuToggleHidden), ".", [.command, .shift]))
         viewMenu.addItem(.separator())
         viewMenu.addItem(item("Directory Tree", #selector(menuToggleTree), "d", [.command, .shift], .tree))
+        let sidebarItem = toggle("Favorites Sidebar", #selector(menuToggleFavoritesSidebar(_:)),
+                                 on: AppSettings.navigationSidebarMode == .favorites)
+        favoritesSidebarMenuItem = sidebarItem
+        viewMenu.addItem(sidebarItem)
         viewMenu.addItem(item("Branch View", #selector(menuBranchView), "b", [.command, .shift], .branch))
         viewMenu.addItem(item("Quick View Panel", #selector(menuQuickViewPanel), "q", [.control]))
         viewMenu.addItem(.separator())
@@ -342,6 +350,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Favorites menu (dynamic)
     @MainActor func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === viewMenu {
+            favoritesSidebarMenuItem?.state = AppSettings.navigationSidebarMode == .favorites ? .on : .off
+            return
+        }
         if menu === terminalAppMenu {
             menu.removeAllItems()
             let current = AppSettings.terminalApp
@@ -611,6 +623,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func menuViewBrief() { mainVC()?.perform(#selector(MainViewController.setViewBrief_menu)) }
     @objc private func menuViewThumbnails() { mainVC()?.perform(#selector(MainViewController.setViewThumbnails_menu)) }
     @objc private func menuToggleTree() { mainVC()?.perform(#selector(MainViewController.toggleDirectoryTree_menu)) }
+    @objc private func menuToggleFavoritesSidebar(_ sender: NSMenuItem) {
+        mainVC()?.toggleFavoritesSidebar_menu()
+        sender.state = AppSettings.navigationSidebarMode == .favorites ? .on : .off
+    }
     @objc private func menuFocusCommandLine() {
         mainVC()?.perform(#selector(MainViewController.focusCommandLine_menu))
     }

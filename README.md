@@ -16,7 +16,11 @@ SwiftUI), inspired by the Total Commander workflow.
 ## Features
 
 - **Dual-pane layout** with an active panel, tabs (⌘T / ⌘W), and a directory
-  tree sidebar (⌘⇧D).
+  tree sidebar (⌘⇧D). Each tab row keeps a `+` button at its right edge to
+  create a tab in that panel.
+- **Favorites sidebar:** a closable third column beside the two file panels.
+  It shows favorite folders in their existing groups; click one to open it in
+  the active panel. Toggle it from View or the toolbar.
 - **Android phones over USB (MTP):** plug one in, pick it under ⌘K ▸ Android,
   and it appears as a drive — browse, upload, download with byte progress,
   rename, recursively delete, and copy/move *within* the phone without the data

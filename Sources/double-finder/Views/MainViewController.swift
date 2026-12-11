@@ -12,8 +12,12 @@ class MainViewController: NSViewController {
     private var functionKeyBar: FunctionKeyBar!
     private var commandLineBar: CommandLineBar!
     private var toolbarBar: ToolbarBar!
+    private var sidebarContainer: NSView!
+    private var favoritesSidebarView: FavoritesSidebarView!
     private var treeView: DirectoryTreeView!
-    private var treeWidthConstraint: NSLayoutConstraint!
+    private var sidebarWidthConstraint: NSLayoutConstraint!
+    private var splitLeadingSidebarConstraint: NSLayoutConstraint!
+    private var splitLeadingWindowConstraint: NSLayoutConstraint!
     /// The two foldable bottom bars (View ▸ Show Command Line / Show Function
     /// Key Bar, or Settings ▸ Panels).
     private var commandLineFold: CollapsibleBar!
@@ -103,6 +107,7 @@ class MainViewController: NSViewController {
         configureToolbar()          // re-applies tr(...) tooltips
         leftPanelVC.relocalize()
         rightPanelVC.relocalize()
+        favoritesSidebarView?.relocalize()
         functionKeyBar?.relocalize()
         toolbarBar?.relocalize()
         actionRefreshDisplay_menu()   // re-render status bars / counts in new language
@@ -140,14 +145,26 @@ class MainViewController: NSViewController {
         toolbarBar.onCustomize = { [weak self] in self?.openSettingsToolbar() }
         view.addSubview(toolbarBar)
 
-        // Directory tree sidebar (collapsed by default).
+        // A separate navigation column beside the two file panels. It switches
+        // between Favorites and Directory Tree, and can be closed entirely.
+        sidebarContainer = NSView()
+        sidebarContainer.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(sidebarContainer)
+
+        favoritesSidebarView = FavoritesSidebarView()
+        favoritesSidebarView.translatesAutoresizingMaskIntoConstraints = false
+        favoritesSidebarView.onSelect = { [weak self] path in self?.navigateActive(to: path) }
+        favoritesSidebarView.onCollapse = { [weak self] in self?.toggleFavoritesSidebar_menu() }
+        favoritesSidebarView.onAddCurrentFolder = { [weak self] in self?.addCurrentFolderToFavorites() }
+        sidebarContainer.addSubview(favoritesSidebarView)
+
         treeView = DirectoryTreeView()
         treeView.translatesAutoresizingMaskIntoConstraints = false
         treeView.onSelect = { [weak self] path in
             guard let self = self else { return }
             self.activePanelVC.panelState.navigateLocal(to: path)
         }
-        view.addSubview(treeView)
+        sidebarContainer.addSubview(treeView)
 
         view.addSubview(splitView)
 
@@ -170,12 +187,21 @@ class MainViewController: NSViewController {
             toolbarBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             toolbarBar.heightAnchor.constraint(equalToConstant: 32),
 
-            treeView.topAnchor.constraint(equalTo: toolbarBar.bottomAnchor),
-            treeView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            treeView.bottomAnchor.constraint(equalTo: commandLineBar.topAnchor),
+            sidebarContainer.topAnchor.constraint(equalTo: toolbarBar.bottomAnchor),
+            sidebarContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            sidebarContainer.bottomAnchor.constraint(equalTo: commandLineBar.topAnchor),
+
+            favoritesSidebarView.topAnchor.constraint(equalTo: sidebarContainer.topAnchor),
+            favoritesSidebarView.leadingAnchor.constraint(equalTo: sidebarContainer.leadingAnchor),
+            favoritesSidebarView.trailingAnchor.constraint(equalTo: sidebarContainer.trailingAnchor),
+            favoritesSidebarView.bottomAnchor.constraint(equalTo: sidebarContainer.bottomAnchor),
+
+            treeView.topAnchor.constraint(equalTo: sidebarContainer.topAnchor),
+            treeView.leadingAnchor.constraint(equalTo: sidebarContainer.leadingAnchor),
+            treeView.trailingAnchor.constraint(equalTo: sidebarContainer.trailingAnchor),
+            treeView.bottomAnchor.constraint(equalTo: sidebarContainer.bottomAnchor),
 
             splitView.topAnchor.constraint(equalTo: toolbarBar.bottomAnchor),
-            splitView.leadingAnchor.constraint(equalTo: treeView.trailingAnchor),
             splitView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             splitView.bottomAnchor.constraint(equalTo: commandLineBar.topAnchor),
 
@@ -195,9 +221,11 @@ class MainViewController: NSViewController {
         functionKeyHeight.isActive = true
         functionKeyFold = CollapsibleBar(view: functionKeyBar, height: functionKeyHeight,
                                          fullHeight: Self.functionKeyBarHeight)
-        treeWidthConstraint = treeView.widthAnchor.constraint(equalToConstant: 0)
-        treeWidthConstraint.isActive = true
-        treeView.isHidden = true
+        sidebarWidthConstraint = sidebarContainer.widthAnchor.constraint(equalToConstant: 220)
+        sidebarWidthConstraint.isActive = true
+        splitLeadingSidebarConstraint = splitView.leadingAnchor.constraint(equalTo: sidebarContainer.trailingAnchor)
+        splitLeadingWindowConstraint = splitView.leadingAnchor.constraint(equalTo: view.leadingAnchor)
+        applyNavigationSidebarMode(AppSettings.navigationSidebarMode)
         // No animation on the way in — the window is still being built.
         applyCommandLineVisibility(animated: false)
         applyFunctionKeyBarVisibility(animated: false)
@@ -208,10 +236,29 @@ class MainViewController: NSViewController {
     // MARK: - Directory tree sidebar
 
     @objc func toggleDirectoryTree_menu() {
-        let show = treeWidthConstraint.constant == 0
-        treeWidthConstraint.constant = show ? 220 : 0
-        treeView.isHidden = !show
-        if show { treeView.reveal(path: activePanelVC.panelState.currentPath) }
+        let mode: NavigationSidebarMode = AppSettings.navigationSidebarMode == .directoryTree
+            ? .hidden : .directoryTree
+        applyNavigationSidebarMode(mode)
+    }
+
+    @objc func toggleFavoritesSidebar_menu() {
+        let mode: NavigationSidebarMode = AppSettings.navigationSidebarMode == .favorites
+            ? .hidden : .favorites
+        applyNavigationSidebarMode(mode)
+    }
+
+    private func applyNavigationSidebarMode(_ mode: NavigationSidebarMode) {
+        AppSettings.navigationSidebarMode = mode
+        sidebarWidthConstraint?.constant = 220
+        splitLeadingSidebarConstraint?.isActive = mode != .hidden
+        splitLeadingWindowConstraint?.isActive = mode == .hidden
+        sidebarContainer?.isHidden = mode == .hidden
+        favoritesSidebarView?.isHidden = mode != .favorites
+        treeView?.isHidden = mode != .directoryTree
+        if mode == .directoryTree {
+            treeView.reveal(path: activePanelVC.panelState.currentPath)
+        }
+        view.layoutSubtreeIfNeeded()
     }
 
     // MARK: - Toolbar (customizable button bar)
@@ -315,6 +362,7 @@ class MainViewController: NSViewController {
         case .swap: swapPanels()
         case .branch: activePanelVC.panelState.toggleBranchView()
         case .tree: toggleDirectoryTree_menu()
+        case .favoritesSidebar: toggleFavoritesSidebar_menu()
         case .commandLine: focusCommandLine()
         case .rename: actionRename()
         case .quickLook: actionQuickLook()

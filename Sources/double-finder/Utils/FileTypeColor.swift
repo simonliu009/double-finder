@@ -32,8 +32,23 @@ enum AppAppearance: String, CaseIterable {
     }
 }
 
+enum NavigationSidebarMode: String {
+    case hidden
+    case favorites
+    case directoryTree
+}
+
 /// Persistent app-level toggles.
 enum AppSettings {
+    /// Which left navigation column is open. Favorites is shown on first launch.
+    static var navigationSidebarMode: NavigationSidebarMode {
+        get {
+            NavigationSidebarMode(rawValue: UserDefaults.standard.string(forKey: "NavigationSidebarMode") ?? "favorites")
+                ?? .favorites
+        }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "NavigationSidebarMode") }
+    }
+
     static var colorByType: Bool {
         get { UserDefaults.standard.object(forKey: "ColorByType") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "ColorByType") }

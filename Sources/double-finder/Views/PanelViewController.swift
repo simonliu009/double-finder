@@ -205,7 +205,7 @@ class PanelViewController: NSViewController {
         favoritesButton.translatesAutoresizingMaskIntoConstraints = false
         headerView.addSubview(favoritesButton)
 
-        // Folder tab bar (shown only when more than one tab)
+        // Folder tab bar with a persistent new-tab button.
         tabBar = TabBarView()
         tabBar.translatesAutoresizingMaskIntoConstraints = false
         tabBar.onSelect = { [weak self] i in self?.selectTab(i) }
@@ -316,8 +316,9 @@ class PanelViewController: NSViewController {
 
         filterHeightConstraint = filterField.heightAnchor.constraint(equalToConstant: 0)
         filterHeightConstraint.isActive = true
-        tabBarHeightConstraint = tabBar.heightAnchor.constraint(equalToConstant: 0)
+        tabBarHeightConstraint = tabBar.heightAnchor.constraint(equalToConstant: 24)
         tabBarHeightConstraint.isActive = true
+        tabBar.isHidden = false
 
         applyDriveConfig()
     }
@@ -327,6 +328,7 @@ class PanelViewController: NSViewController {
     func relocalize() {
         driveButton?.toolTip = tr("Drives")
         favoritesButton?.toolTip = tr("Favorites")
+        tabBar?.relocalize()
         filterField?.placeholderString = tr("Filter — type to narrow, Esc to clear")
         zoomSlider?.toolTip = tr("View size")
         fileTableView?.relocalize()
@@ -504,8 +506,8 @@ class PanelViewController: NSViewController {
                 folderLockable: s.lockableFolder != nil)
         }
         tabBar.configure(tabs: infos, active: activeTab)
-        tabBarHeightConstraint.constant = tabs.count > 1 ? 24 : 0
-        tabBar.isHidden = tabs.count <= 1
+        tabBarHeightConstraint.constant = 24
+        tabBar.isHidden = false
     }
 
     // MARK: - Quick filter

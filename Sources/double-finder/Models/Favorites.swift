@@ -1,5 +1,9 @@
 import Foundation
 
+extension Notification.Name {
+    static let favoritesDidChange = Notification.Name("DoubleFinder.favoritesDidChange")
+}
+
 /// One favorites entry (TC directory hotlist): a path plus an optional custom
 /// display name and an optional group (groups render as submenus).
 struct FavoriteItem: Equatable {
@@ -56,6 +60,7 @@ enum Favorites {
 
     static func setItems(_ items: [FavoriteItem]) {
         UserDefaults.standard.set(items.map { $0.asDictionary }, forKey: itemsKey)
+        NotificationCenter.default.post(name: .favoritesDidChange, object: nil)
     }
 
     /// Paths only, in stored order.

@@ -14,3 +14,6 @@
 - Added release-package checks for the embedded Swift runtime and its minimum macOS deployment target.
 - 增加按现有版本 tag 手动重建并发布的入口，避免移动已发布 tag。
 - arm64 的 libswiftCore 未记录最低系统版本时，按 macOS 11 架构下限进行打包校验。
+- 新增可关闭、记住显示状态的收藏夹第三列侧边栏，支持分组展示、跳转和添加当前目录。
+- 左右面板标签栏常驻显示新建按钮，可在对应面板新建标签页。
+- 更新 README 功能说明并准备发布 1.8.0。

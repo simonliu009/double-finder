@@ -54,7 +54,7 @@ struct KeyCombo: Equatable {
 /// by MainViewController.runCommand(_:).
 enum AppCommand: String, CaseIterable {
     case refresh, copy, move, newDir, delete, pack, extract, find, multiRename
-    case sftp, swap, branch, tree, commandLine, rename, quickLook
+    case sftp, swap, branch, tree, favoritesSidebar, commandLine, rename, quickLook
     case viewFull, viewBrief, viewThumbnails, filter, selectAll, newTab, closeTab
     case openInOther, matchOther, openTerminal, checkForUpdates, finishRemoteEditing
 
@@ -73,6 +73,7 @@ enum AppCommand: String, CaseIterable {
         case .swap: return "Swap Panels"
         case .branch: return "Branch View"
         case .tree: return "Directory Tree"
+        case .favoritesSidebar: return "Favorites Sidebar"
         case .commandLine: return "Focus Command Line"
         case .rename: return "Rename"
         case .quickLook: return "Quick Look"
@@ -110,6 +111,7 @@ enum AppCommand: String, CaseIterable {
         case .swap: return "swap"
         case .branch: return "branch"
         case .tree: return "tree"
+        case .favoritesSidebar: return "favsidebar"
         case .commandLine: return "commandline"
         case .openTerminal: return "terminal"
         case .checkForUpdates: return "checkupdates"
@@ -133,6 +135,7 @@ enum AppCommand: String, CaseIterable {
         case .swap: return "arrow.left.arrow.right"
         case .branch: return "list.bullet.indent"
         case .tree: return "sidebar.left"
+        case .favoritesSidebar: return "bookmark"
         // Not "terminal": that reads as the same button as "Open in Terminal"
         // next to it, and focusing the command line gives almost no visible
         // feedback — users reported the terminal button "doing nothing".
@@ -162,6 +165,7 @@ enum AppCommand: String, CaseIterable {
         case .swap: return "Swap Panels"
         case .branch: return "Branch View"
         case .tree: return "Directory Tree"
+        case .favoritesSidebar: return "Favorites Sidebar"
         case .commandLine: return "Command Line"
         case .openTerminal: return "Open in Terminal"
         case .checkForUpdates: return "Check for Updates…"
@@ -173,7 +177,7 @@ enum AppCommand: String, CaseIterable {
     /// Toolbar lists them (= `ToolbarConfig.defaultIDs` order).
     static var toolbarCommands: [AppCommand] {
         [.refresh, .copy, .move, .newDir, .delete, .pack, .extract, .find, .multiRename,
-         .sftp, .swap, .branch, .tree, .commandLine, .openTerminal, .checkForUpdates]
+         .sftp, .swap, .branch, .tree, .favoritesSidebar, .commandLine, .openTerminal, .checkForUpdates]
     }
 
     /// Built-in default shortcut, shown for reference in the editor.
@@ -192,6 +196,7 @@ enum AppCommand: String, CaseIterable {
         case .swap: return "⌘U"
         case .branch: return "⌘⇧B"
         case .tree: return "⌘⇧D"
+        case .favoritesSidebar: return "—"
         case .commandLine: return "⌘L"
         case .rename: return "—"
         case .quickLook: return "F3"
