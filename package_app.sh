@@ -153,11 +153,7 @@ fi
 echo "==> Info.plist"
 cp Info.plist "$APPDIR/Contents/Info.plist"
 plutil -replace CFBundleIconFile -string "AppIcon" "$APPDIR/Contents/Info.plist"
-if [ "$HOST_ARCH" = "arm64" ]; then
-    APP_MINIMUM="11.0"
-else
-    APP_MINIMUM="10.15"
-fi
+APP_MINIMUM="11.0"
 plutil -replace LSMinimumSystemVersion -string "$APP_MINIMUM" "$APPDIR/Contents/Info.plist"
 
 # The repository Info.plist carries placeholders (0.0.0 / 0); the real version
@@ -316,7 +312,7 @@ EOF2
         echo "    !! WARNING: bundled libmtp does not cover $HOST_ARCH — Android support will fail"
     fi
     # Every bundled binary must be loadable on the app's architecture-specific
-    # minimum (10.15 on Intel, 11.0 on Apple Silicon). A newer library silently
+    # minimum (11.0 on both architectures). A newer library silently
     # raises the app's real minimum, even when Info.plist claims otherwise.
     minos() {
         otool -l "$1" | awk '

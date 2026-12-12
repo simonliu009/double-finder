@@ -29,7 +29,7 @@ swift test          # pure-logic unit tests
 ./package_dmg.sh    # → ./.dist/Double Finder.dmg
 ```
 
-macOS 10.15 or later on Intel, or macOS 11 or later on Apple Silicon. Xcode's SourceKit index sometimes
+macOS 11 or later on Intel and Apple Silicon. Xcode's SourceKit index sometimes
 lags and reports "cannot find type X in scope" — `swift build` is the
 authority.
 

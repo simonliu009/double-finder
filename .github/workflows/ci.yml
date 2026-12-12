@@ -178,7 +178,7 @@ jobs:
           APP_MIN="$(minos "$APP/Contents/MacOS/Double Finder")"
           echo "minimum macOS: app $APP_MIN"
           [ -n "$APP_MIN" ] || { echo "cannot determine the app's minimum macOS version"; exit 1; }
-          if [ "${{ matrix.arch }}" = "arm64" ]; then EXPECTED_MIN="11.0"; else EXPECTED_MIN="10.15"; fi
+          EXPECTED_MIN="11.0"
           [ "$APP_MIN" = "$EXPECTED_MIN" ] || { echo "app minimum is $APP_MIN, expected $EXPECTED_MIN"; exit 1; }
           for lib in libmtp.9.dylib libusb-1.0.0.dylib libDoubleFinderPluginKit.dylib; do
             LIB_MIN="$(minos "$APP/Contents/Frameworks/$lib")"
@@ -339,12 +339,12 @@ jobs:
           | Download | For |
           |---|---|
           | \`Double-Finder-arm64.dmg\` | Apple Silicon (macOS 11 or later) |
-          | \`Double-Finder-x86_64.dmg\` | Intel Macs (macOS 10.15 or later) |
+          | \`Double-Finder-x86_64.dmg\` | Intel Macs (macOS 11 or later) |
           | \`DoubleFinderPluginKit-SDK-*.zip\` | Plugin developers: the PluginKit package, a plugin template + scaffolder, the development guide and the sample plugin |
 
           They are separate rather than universal because the Android/MTP backend links libmtp, and Homebrew publishes it for arm64 only — the other half of a universal library can't be produced on a single machine.
 
-          Drag **Double Finder.app** to /Applications. The build is ad-hoc signed, not notarized, so macOS refuses the first launch. On macOS 15 and later, open **System Settings → Privacy & Security** after that refusal and click **Open Anyway** (right-click → Open no longer works there); on macOS 10.15 through 14, right-click the app → **Open**. Or clear the quarantine flag once: \`xattr -dr com.apple.quarantine \"/Applications/Double Finder.app\"\`.
+          Drag **Double Finder.app** to /Applications. The build is ad-hoc signed, not notarized, so macOS refuses the first launch. On macOS 15 and later, open **System Settings → Privacy & Security** after that refusal and click **Open Anyway** (right-click → Open no longer works there); on macOS 11 through 14, right-click the app → **Open**. Or clear the quarantine flag once: \`xattr -dr com.apple.quarantine \"/Applications/Double Finder.app\"\`.
 
           The \`libmtp-*.tar.gz\` and \`libusb-*.tar.bz2\` assets are the unmodified upstream sources of the two LGPL-2.1 libraries bundled inside the app (Android/MTP support), provided here as required by the LGPL. See \`THIRD-PARTY.md\` in the app's Resources folder."
 
