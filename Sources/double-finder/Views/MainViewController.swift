@@ -1,6 +1,7 @@
 import AppKit
 import CoreServices
 import DoubleFinderPluginKit
+import QuickLookUI
 import UniformTypeIdentifiers
 
 class MainViewController: NSViewController {
@@ -43,12 +44,13 @@ class MainViewController: NSViewController {
     private var queueIndicator: QueueToolbarController?
     private var serverSheet: ServerConnectionSheet?
     private var compareWindows: [CompareFilesWindow] = []
-    private var quickViewPane: QuickViewPane?
-    private var quickViewTimer: Timer?
-    private var quickViewLastPath: String?
-    private var quickViewLoadTask: Task<Void, Never>?
-    private var quickViewLoadGeneration = UUID()
-    private var quickViewMediaStream: AndroidMediaStream?
+    private weak var quickLookPreviewPanel: QLPreviewPanel?
+    private var quickLookPreviewItem: SystemQuickLookItem?
+    private var quickLookPreviewTimer: Timer?
+    private var quickLookPreviewLastPath: String?
+    private var quickLookPreviewLoadTask: Task<Void, Never>?
+    private var quickLookPreviewLoadGeneration = UUID()
+    private var quickLookPreviewEventMonitor: Any?
     private let fileContentService = FileContentService()
     private let externalFileWorkspace = ExternalFileWorkspace()
     private var isPreparingToQuit = false
@@ -589,25 +591,15 @@ class MainViewController: NSViewController {
             return true
         }
 
-        if let pane = quickViewPane,
-           flags.intersection([.command, .control, .option]) == .command {
-            switch chars {
-            case "=", "+": pane.adjustZoom(1); return true
-            case "-": pane.adjustZoom(-1); return true
-            case "0": pane.adjustZoom(0); return true
-            default: break
-            }
-        }
-
         // Tab: switch panels
         if keyCode == 48 && flags.isEmpty {
             switchPanel()
             return true
         }
 
-        // Ctrl+Q: toggle the Quick View panel (TC style).
+        // Ctrl+Q: toggle macOS Quick Look.
         if keyCode == 12 && flags.contains(.control) && !flags.contains(.command) {
-            actionToggleQuickView()
+            actionToggleSystemQuickLook()
             return true
         }
 
@@ -705,7 +697,7 @@ class MainViewController: NSViewController {
             return true
         }
 
-        // F3: Quick Look
+        // F3: open the in-app viewer.
         if keyCode == 99 && KeyBindings.defaultActive(.quickLook) {
             actionQuickLook()
             return true
@@ -874,9 +866,9 @@ class MainViewController: NSViewController {
             return true
         }
 
-        // Space: toggle the live Quick View preview for the active file.
+        // Space: toggle the macOS Quick Look preview window for the active file.
         if keyCode == 49 && flags.isEmpty {
-            actionToggleQuickView()
+            actionToggleSystemQuickLook()
             return true
         }
 
@@ -2490,140 +2482,146 @@ class MainViewController: NSViewController {
         }
     }
 
-    // MARK: - Quick View panel (TC Ctrl+Q)
+    // MARK: - macOS Quick Look popup
 
-    @objc func actionToggleQuickView_menu() { actionToggleQuickView() }
-
-    /// Toggles TC's Quick View: the inactive panel is overlaid with a preview
-    /// that follows the active panel's cursor. A 0.15s timer keeps the preview
-    /// in sync (cursor moves, panel switches, tab changes) — same polling
-    /// pattern as the queue toolbar indicator.
-    func actionToggleQuickView() {
-        if quickViewPane != nil { dismissQuickView(); return }
-        let pane = QuickViewPane()
-        attachQuickView(pane, to: inactivePanelVC)
-        quickViewPane = pane
-        quickViewLastPath = nil
-        updateQuickView()
-        quickViewTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.updateQuickView() }
+    /// Opens Apple's floating Quick Look panel for the active file. The panel
+    /// tracks the active list, and the local key monitor keeps Up / Down moving
+    /// its cursor while the popup is the key window.
+    func actionToggleSystemQuickLook() {
+        guard let panel = QLPreviewPanel.shared() else { NSSound.beep(); return }
+        if panel.isVisible {
+            panel.close()
+            stopSystemQuickLookTracking()
+            return
         }
-    }
+        guard activePanelVC.currentItem != nil else { NSSound.beep(); return }
 
-    private func attachQuickView(_ pane: QuickViewPane, to host: PanelViewController) {
-        pane.removeFromSuperview()
-        pane.translatesAutoresizingMaskIntoConstraints = false
-        host.view.addSubview(pane)
-        NSLayoutConstraint.activate([
-            pane.topAnchor.constraint(equalTo: host.view.topAnchor),
-            pane.leadingAnchor.constraint(equalTo: host.view.leadingAnchor),
-            pane.trailingAnchor.constraint(equalTo: host.view.trailingAnchor),
-            pane.bottomAnchor.constraint(equalTo: host.view.bottomAnchor),
-        ])
-    }
-
-    private func updateQuickView() {
-        guard let pane = quickViewPane else { return }
-        // Follow the active panel: the overlay always sits on the other side.
-        if pane.superview !== inactivePanelVC.view {
-            attachQuickView(pane, to: inactivePanelVC)
-            quickViewLastPath = nil
-        }
-        // QLPreviewView steals keyboard focus whenever a preview loads, which
-        // silently killed Tab (panel switch) and the arrow keys. Hand focus
-        // straight back to the active list.
-        if pane.holdsKeyboardFocus(in: view.window),
-           let target = activePanelVC.fileTableView?.firstResponderTarget {
+        quickLookPreviewPanel = panel
+        quickLookPreviewLastPath = nil
+        if let target = activePanelVC.fileTableView?.firstResponderTarget {
             view.window?.makeFirstResponder(target)
         }
-        let panel = activePanelVC.panelState
-        let item = panel.currentItem
-        // Paths alone are not unique across connected devices or panel tabs.
-        let path = "\(ObjectIdentifier(panel))|\(panel.remote?.id ?? "local")|\(item?.path ?? "")"
-        guard path != quickViewLastPath else { return }
-        quickViewLastPath = path
-        quickViewLoadTask?.cancel()
-        quickViewLoadTask = nil
-        quickViewMediaStream?.stop()
-        quickViewMediaStream = nil
-        let generation = UUID()
-        quickViewLoadGeneration = generation
-        guard let item = item, item.name != ".." else {
-            pane.show(url: nil, title: "")
-            return
+        panel.updateController()
+        // The responder-chain callback normally installs these. Set them here
+        // as well because the panel can be shown before AppKit refreshes its
+        // controller after a panel/tab switch.
+        panel.dataSource = self
+        panel.delegate = self
+        panel.makeKeyAndOrderFront(nil)
+
+        installSystemQuickLookEventMonitor()
+        quickLookPreviewTimer?.invalidate()
+        quickLookPreviewTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.updateSystemQuickLookPreview() }
         }
-        let isLocal = isLocalPanel(panel)
-            && !(panel.searchResultsIncludeArchiveEntries && PanelState.isInsideArchive(item.path))
-        if isLocal {
-            pane.show(url: URL(fileURLWithPath: item.path), title: item.name)
-            return
-        }
-        pane.show(url: nil, title: item.name)
-        // Do not recursively download a remote directory just to preview it.
-        guard !item.isDirectory else { return }
-        if let device = panel.android,
-           panel.remoteArchive == nil,
-           PanelState.archiveRoot(in: item.path) == nil,
-           MediaViewer.videoExtensions.contains((item.path as NSString).pathExtension.lowercased()),
-           AndroidDeviceRegistry.shared.info(device.sessionID)?.supportsPartialRead == true {
-            pane.showStatus(tr("Loading…"), title: item.name)
-            do {
-                let stream = try AndroidMediaStream(sessionID: device.sessionID, path: item.path, size: item.size)
-                quickViewMediaStream = stream
-                quickViewLoadTask = Task { [weak self, weak pane] in
-                    do {
-                        let url = try await stream.start()
-                        guard let self, !Task.isCancelled,
-                              self.quickViewLoadGeneration == generation,
-                              let pane, self.quickViewPane === pane else { stream.stop(); return }
-                        pane.showMediaStream(url: url, title: item.name)
-                        self.quickViewLoadTask = nil
-                    } catch {
-                        guard let self, !Task.isCancelled, self.quickViewLoadGeneration == generation else { return }
-                        pane?.showStatus(error.localizedDescription, title: item.name)
-                        stream.stop()
-                    }
-                }
-            } catch { pane.showStatus(error.localizedDescription, title: item.name) }
-            return
-        }
-        pane.showStatus(tr("Downloading"), title: item.name)
-        let fs = panel.fs
-        let endpointID = panel.fileEndpointID
-        quickViewLoadTask = Task { [weak self, weak pane] in
-            guard let self else { return }
-            var failure = tr("Preview failed")
-            var downloaded: Int64 = 0
-            let url = await self.materializeOne(item, using: fs, endpointID: endpointID, onProgress: { [weak self, weak pane] delta in
-                Task { @MainActor in
-                    guard let self, self.quickViewLoadGeneration == generation,
-                          self.quickViewLoadTask != nil else { return }
-                    downloaded += delta
-                    let percentage = item.size > 0 ? min(100, Int(Double(downloaded) / Double(item.size) * 100)) : 0
-                    pane?.showStatus("\(tr("Downloading")) \(percentage)%", title: item.name)
-                }
-            }, onError: { failure = tr($0.localizedDescription) })
-            guard !Task.isCancelled,
-                  self.quickViewLoadGeneration == generation,
-                  let pane, self.quickViewPane === pane else { return }
-            if let url { pane.show(url: url, title: item.name) }
-            else { pane.showStatus(failure, title: item.name) }
-            self.quickViewLoadTask = nil
+        updateSystemQuickLookPreview()
+    }
+
+    @objc override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { true }
+
+    @objc override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        panel.dataSource = self
+        panel.delegate = self
+    }
+
+    @objc override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        panel.dataSource = nil
+        panel.delegate = nil
+        stopSystemQuickLookTracking()
+    }
+
+    private func installSystemQuickLookEventMonitor() {
+        guard quickLookPreviewEventMonitor == nil else { return }
+        quickLookPreviewEventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, let panel = self.quickLookPreviewPanel,
+                  let eventWindow = event.window, eventWindow === panel else { return event }
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            if flags.isEmpty && (event.keyCode == 53 || event.keyCode == 49) { // Esc or Space
+                panel.close()
+                self.stopSystemQuickLookTracking()
+                return nil
+            }
+            guard flags.intersection([.command, .control, .option]).isEmpty,
+                  event.keyCode == 126 || event.keyCode == 125 else { return event }
+            let step = self.activePanelVC.fileTableView.thumbnailRowStep ?? 1
+            self.activePanelVC.moveCursor(by: event.keyCode == 126 ? -step : step,
+                                          extending: flags.contains(.shift))
+            self.updateSystemQuickLookPreview()
+            return nil
         }
     }
 
-    private func dismissQuickView() {
-        quickViewLoadTask?.cancel()
-        quickViewLoadTask = nil
-        quickViewMediaStream?.stop()
-        quickViewMediaStream = nil
-        quickViewLoadGeneration = UUID()
-        quickViewTimer?.invalidate()
-        quickViewTimer = nil
-        quickViewPane?.shutDown()
-        quickViewPane?.removeFromSuperview()
-        quickViewPane = nil
-        quickViewLastPath = nil
+    private func updateSystemQuickLookPreview() {
+        guard let previewPanel = quickLookPreviewPanel, previewPanel.isVisible else { return }
+        let state = activePanelVC.panelState
+        guard let item = state.currentItem else {
+            previewPanel.close()
+            stopSystemQuickLookTracking()
+            return
+        }
+        let identity = "\(ObjectIdentifier(state))|\(state.remote?.id ?? "local")|\(item.path)"
+        guard identity != quickLookPreviewLastPath else { return }
+        quickLookPreviewLastPath = identity
+        quickLookPreviewLoadTask?.cancel()
+        quickLookPreviewLoadTask = nil
+        let generation = UUID()
+        quickLookPreviewLoadGeneration = generation
+
+        let isArchiveSearchResult = state.searchResultsIncludeArchiveEntries
+            && PanelState.isInsideArchive(item.path)
+        let isLocal = isLocalPanel(state) && !isArchiveSearchResult
+        let previewItem = SystemQuickLookItem(url: isLocal ? URL(fileURLWithPath: item.path) : nil,
+                                              title: item.name)
+        quickLookPreviewItem = previewItem
+        previewPanel.reloadData()
+        previewPanel.currentPreviewItemIndex = 0
+        if isLocal {
+            previewPanel.refreshCurrentPreviewItem()
+            return
+        }
+        guard !item.isDirectory else {
+            previewPanel.close()
+            stopSystemQuickLookTracking()
+            NSSound.beep()
+            return
+        }
+
+        let fs = state.fs
+        let endpointID = state.fileEndpointID
+        quickLookPreviewLoadTask = Task { [weak self, weak previewItem] in
+            guard let self else { return }
+            let url = await self.materializeOne(item, using: fs, endpointID: endpointID, useCache: true)
+            guard !Task.isCancelled,
+                  self.quickLookPreviewLoadGeneration == generation,
+                  let previewItem,
+                  self.quickLookPreviewItem === previewItem,
+                  let panel = self.quickLookPreviewPanel,
+                  panel.isVisible else { return }
+            self.quickLookPreviewLoadTask = nil
+            guard let url else {
+                panel.close()
+                self.stopSystemQuickLookTracking()
+                NSSound.beep()
+                return
+            }
+            previewItem.previewItemURL = url
+            panel.refreshCurrentPreviewItem()
+        }
+    }
+
+    private func stopSystemQuickLookTracking() {
+        quickLookPreviewLoadTask?.cancel()
+        quickLookPreviewLoadTask = nil
+        quickLookPreviewLoadGeneration = UUID()
+        quickLookPreviewTimer?.invalidate()
+        quickLookPreviewTimer = nil
+        if let monitor = quickLookPreviewEventMonitor {
+            NSEvent.removeMonitor(monitor)
+            quickLookPreviewEventMonitor = nil
+        }
+        quickLookPreviewItem = nil
+        quickLookPreviewPanel = nil
+        quickLookPreviewLastPath = nil
     }
 
     // MARK: - Compare by Content (TC file comparison)
@@ -3279,16 +3277,6 @@ class MainViewController: NSViewController {
         let r = rightPanelVC.exportTabs()
         leftPanelVC.importTabs(r.0, active: r.1)
         rightPanelVC.importTabs(l.0, active: l.1)
-        // Quick View: swapping only the contents leaves the active side where it
-        // is, so the user sees their own list replaced by the other panel's tabs
-        // (looks like a tab switch) while the preview never moves. Move the
-        // active side too: the list travels to the other side with its tabs and
-        // the preview overlay takes its place.
-        if quickViewPane != nil {
-            switchPanel()
-            quickViewLastPath = nil
-            updateQuickView()
-        }
     }
 
     /// Points the inactive panel at the active panel's current folder. When the
@@ -4188,7 +4176,7 @@ extension MainViewController: PanelViewControllerDelegate {
                 owItem.submenu = sub
                 menu.addItem(owItem)
             }
-            add(tr("Quick Look"), #selector(actionQuickLook_menu))
+            add(tr("Open Viewer"), #selector(actionQuickLook_menu))
             add(tr("Edit"), #selector(actionOpenInEditor_menu))
             if targets.contains(where: { !$0.isDirectory }) {
                 add(tr("Compare by Content"), #selector(actionCompareContent_menu))
@@ -4237,6 +4225,23 @@ extension MainViewController: PanelViewControllerDelegate {
             menu.addItem(.separator())
             add(tr("Refresh"), #selector(actionRefresh_menu))
         }
+    }
+}
+
+// MARK: - Native Quick Look panel
+extension MainViewController: QLPreviewPanelDataSource, QLPreviewPanelDelegate {
+    func numberOfPreviewItems(in panel: QLPreviewPanel) -> Int {
+        quickLookPreviewItem == nil ? 0 : 1
+    }
+
+    func previewPanel(_ panel: QLPreviewPanel, previewItemAt index: Int) -> QLPreviewItem! {
+        index == 0 ? quickLookPreviewItem : nil
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let panel = notification.object as? QLPreviewPanel,
+              panel === quickLookPreviewPanel else { return }
+        stopSystemQuickLookTracking()
     }
 }
 

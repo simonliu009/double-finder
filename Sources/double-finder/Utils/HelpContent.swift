@@ -67,7 +67,7 @@ enum HelpContent {
             Shortcut(nameKey: "Quick Filter", keys: "⌘F"),
         ]),
         ShortcutGroup(titleKey: "File Operations", shortcuts: [
-            Shortcut(nameKey: "Quick Look", keys: "F3"),
+            Shortcut(nameKey: "Open Viewer", keys: "F3"),
             Shortcut(nameKey: "Edit", keys: "F4"),
             Shortcut(nameKey: "Copy", keys: "F5"),
             Shortcut(nameKey: "Move", keys: "F6"),
@@ -76,8 +76,7 @@ enum HelpContent {
             Shortcut(nameKey: "Move to Trash", keys: "⌘⌫"),
         ]),
         ShortcutGroup(titleKey: "Viewer", shortcuts: [
-            Shortcut(nameKey: "Quick View Panel", keys: "Space / ⌃Q"),
-            Shortcut(nameKey: "Open Viewer", keys: "F3"),
+            Shortcut(nameKey: "macOS Quick Look", keys: "Space / ⌃Q"),
             Shortcut(nameKey: "Copy", keys: "⌘C"),
             Shortcut(nameKey: "Previous / Next File", keys: "⌘← ⌘↑ / ⌘→ ⌘↓"),
             Shortcut(nameKey: "Text / Hexadecimal / Preview Mode", keys: "1 / 2 / 3"),

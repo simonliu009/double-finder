@@ -15,7 +15,7 @@ Each panel has folder tabs: **⌘T** opens a new tab, **⌘W** closes it, click 
 **⌘A** selects all. Type **+ / - / \*** to select, unselect, or invert by wildcard pattern. **⌘F** opens a quick filter to narrow the list as you type.
 
 **File Operations (function keys)**
-**F3** Quick Look · **F4** edit · **F5** copy · **F6** move · **F7** new folder · **F8** delete. **⌘⌫** moves to Trash instead of deleting permanently. When a name already exists at the destination you get an **Overwrite / Skip / Cancel** prompt. Rename a file by clicking its name or via the right-click menu.
+**Space** opens the macOS Quick Look popup; use Up / Down to switch files. **F3** opens the in-app viewer · **F4** edit · **F5** copy · **F6** move · **F7** new folder · **F8** delete. **⌘⌫** moves to Trash instead of deleting permanently. When a name already exists at the destination you get an **Overwrite / Skip / Cancel** prompt. Rename a file by clicking its name or via the right-click menu.
 
 **Archives**
 Browse zip / tar / 7z / rar and more like folders — just press Return on them. **⌥F5** packs the selection into the other panel; **⌥F6** extracts an archive (with a progress sheet you can cancel; encrypted archives prompt for a password).

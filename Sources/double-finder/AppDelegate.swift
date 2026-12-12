@@ -183,7 +183,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         fileMenu.addItem(item("New Folder", #selector(menuNewDirectory), "d", [.command], .newDir))
         fileMenu.addItem(item("New File…", #selector(menuNewFile), fkey(4), [.shift]))
         fileMenu.addItem(.separator())
-        fileMenu.addItem(item("Quick Look", #selector(menuQuickLook), fkey(3), [], .quickLook))
+        fileMenu.addItem(item("Open Viewer", #selector(menuQuickLook), fkey(3), [], .quickLook))
         fileMenu.addItem(item("Edit", #selector(menuOpenInEditor), fkey(4), []))
         fileMenu.addItem(item("Finish Editing Remote File…", #selector(menuFinishRemoteEditing)))
         fileMenu.addItem(item("Get Info", #selector(menuGetInfo), "i", [.command], .getInfo))
@@ -251,7 +251,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         favoritesSidebarMenuItem = sidebarItem
         viewMenu.addItem(sidebarItem)
         viewMenu.addItem(item("Branch View", #selector(menuBranchView), "b", [.command, .shift], .branch))
-        viewMenu.addItem(item("Quick View Panel", #selector(menuQuickViewPanel), "q", [.control]))
+        viewMenu.addItem(item("macOS Quick Look", #selector(menuQuickLookPreview), "q", [.control]))
         viewMenu.addItem(.separator())
         viewMenu.addItem(toggle("Show Drive Buttons", #selector(menuToggleDriveBar), on: AppSettings.showDriveBar))
         viewMenu.addItem(toggle("Show Drive Dropdown", #selector(menuToggleDriveDropdown), on: AppSettings.showDriveDropdown))
@@ -601,7 +601,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func menuEncodeFile() { mainVC()?.actionEncodeFile() }
     @objc private func menuDecodeFile() { mainVC()?.actionDecodeFile() }
     @objc private func menuCompareContent() { mainVC()?.actionCompareContent() }
-    @objc private func menuQuickViewPanel() { mainVC()?.actionToggleQuickView() }
+    @objc private func menuQuickLookPreview() { mainVC()?.actionToggleSystemQuickLook() }
     @objc private func menuFindFiles() { mainVC()?.actionFindFiles() }
     @objc private func menuMultiRename() { mainVC()?.actionMultiRename() }
     @objc private func menuCleanupUploads() { mainVC()?.actionCleanupIncompleteUploads() }

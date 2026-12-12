@@ -76,7 +76,7 @@ enum AppCommand: String, CaseIterable {
         case .favoritesSidebar: return "Favorites Sidebar"
         case .commandLine: return "Focus Command Line"
         case .rename: return "Rename"
-        case .quickLook: return "Quick Look"
+        case .quickLook: return "Open Viewer"
         case .viewFull: return "View: Full"
         case .viewBrief: return "View: Brief"
         case .viewThumbnails: return "View: Thumbnails"
