@@ -76,6 +76,7 @@ enum HelpContent {
             Shortcut(nameKey: "Move to Trash", keys: "⌘⌫"),
         ]),
         ShortcutGroup(titleKey: "Viewer", shortcuts: [
+            Shortcut(nameKey: "Quick View Panel", keys: "Space / ⌃Q"),
             Shortcut(nameKey: "Open Viewer", keys: "F3"),
             Shortcut(nameKey: "Copy", keys: "⌘C"),
             Shortcut(nameKey: "Previous / Next File", keys: "⌘← ⌘↑ / ⌘→ ⌘↓"),

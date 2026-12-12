@@ -13,7 +13,6 @@ protocol FileTableViewDelegate: AnyObject {
     func fileTableViewDidChangeCursor(_ tableView: NSView, to index: Int)
     func fileTableView(_ tableView: NSView, didClickRow row: Int, extend: Bool, toggle: Bool)
     func fileTableViewWantsActivation(_ tableView: NSView)
-    func fileTableView(_ tableView: NSView, didPressSpaceOnIndex index: Int)
     func fileTableView(_ tableView: NSView, didClickColumn identifier: String)
     func fileTableView(_ tableView: NSView, didToggleExpand item: FileItem)
     func fileTableView(_ tableView: NSView, didRename item: FileItem, to newName: String)

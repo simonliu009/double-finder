@@ -874,10 +874,9 @@ class MainViewController: NSViewController {
             return true
         }
 
-        // Space: toggle selection and move down
+        // Space: toggle the live Quick View preview for the active file.
         if keyCode == 49 && flags.isEmpty {
-            activePanelVC.toggleSelectionAtCursor()
-            activePanelVC.updateDisplay()
+            actionToggleQuickView()
             return true
         }
 
@@ -1146,8 +1145,7 @@ class MainViewController: NSViewController {
         }
     }
 
-    /// F3 / right-click Quick Look (bare Space in the file list toggles selection, it does
-    /// NOT open the viewer): open the Lister-style internal viewer (`InternalViewerController`)
+    /// F3 / right-click Quick Look opens the Lister-style internal viewer (`InternalViewerController`)
     /// on the WHOLE panel listing (display order, dirs / ".." removed), starting on the
     /// cursor — ⌘-arrows then step file-to-file with no need to pre-select. Items load lazily
     /// one at a time: local = identity, remote = downloaded on demand, so opening a huge

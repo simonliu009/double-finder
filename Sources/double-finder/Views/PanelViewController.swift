@@ -771,18 +771,6 @@ class PanelViewController: NSViewController {
         panelState.moveCursor(to: target, extendingSelection: extending)
     }
 
-    func toggleSelectionAtCursor() {
-        let idx = panelState.cursorIndex
-        // Space on a directory also kicks off a recursive size calculation.
-        if idx >= 0, idx < panelState.items.count, panelState.items[idx].isDirectory {
-            panelState.calculateSize(at: idx)
-        }
-        panelState.toggleSelection(at: idx)
-        if idx + 1 < panelState.items.count {
-            panelState.moveCursor(to: idx + 1, extendingSelection: false)
-        }
-    }
-
     func selectAll() {
         for item in panelState.items where item.name != ".." {
             panelState.selectedItems.insert(item.id)
@@ -1240,10 +1228,6 @@ extension PanelViewController: FileTableViewDelegate {
 
     func fileTableViewWantsActivation(_ tableView: NSView) {
         panelDelegate?.panelViewControllerWantsActivation(self)
-    }
-
-    func fileTableView(_ tableView: NSView, didPressSpaceOnIndex index: Int) {
-        toggleSelectionAtCursor()
     }
 
     func fileTableView(_ tableView: NSView, didClickColumn identifier: String) {
