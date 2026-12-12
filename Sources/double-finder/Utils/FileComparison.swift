@@ -89,7 +89,8 @@ enum FileComparison {
         var result = Data()
         while result.count < count {
             try Task.checkCancellation()
-            guard let part = try file.read(upToCount: min(1 << 20, count - result.count)), !part.isEmpty else { break }
+            let part = try FileHandleCompatibility.read(upToCount: min(1 << 20, count - result.count), from: file)
+            guard !part.isEmpty else { break }
             result.append(part)
         }
         return result
@@ -129,7 +130,8 @@ enum FileComparison {
         defer { try? a.close() }
         let b = try openRegularFile(right)
         defer { try? b.close() }
-        let aSize = try a.seekToEnd(), bSize = try b.seekToEnd()
+        let aSize = try FileHandleCompatibility.seekToEnd(of: a)
+        let bSize = try FileHandleCompatibility.seekToEnd(of: b)
         try a.seek(toOffset: 0)
         try b.seek(toOffset: 0)
         let sampleSize = 64 << 10
