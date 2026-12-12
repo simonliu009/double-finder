@@ -3,12 +3,31 @@ import AppKit
 /// Which toolbar buttons are shown, persisted across launches.
 enum ToolbarConfig {
     static let defaultIDs = ["refresh", "copy", "move", "newdir", "delete",
-                             "pack", "extract", "find", "multirename",
+                             "pack", "extract", "getinfo", "find", "multirename",
                              "sftp", "swap", "branch", "tree", "favsidebar", "commandline", "terminal",
                              "checkupdates"]
     static var ids: [String] {
-        get { UserDefaults.standard.stringArray(forKey: "ToolbarButtonIDs") ?? defaultIDs }
-        set { UserDefaults.standard.set(newValue, forKey: "ToolbarButtonIDs") }
+        get {
+            let defaults = UserDefaults.standard
+            guard var saved = defaults.stringArray(forKey: "ToolbarButtonIDs") else { return defaultIDs }
+            // Existing installations have a saved custom layout without Get Info.
+            // Add it once so the new button appears by default; later user choices
+            // to hide it remain respected.
+            let migrationKey = "ToolbarGetInfoButtonMigrated"
+            if !defaults.bool(forKey: migrationKey) {
+                if !saved.contains("getinfo") {
+                    let index = saved.firstIndex(of: "find") ?? saved.count
+                    saved.insert("getinfo", at: index)
+                    defaults.set(saved, forKey: "ToolbarButtonIDs")
+                }
+                defaults.set(true, forKey: migrationKey)
+            }
+            return saved
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: "ToolbarButtonIDs")
+            UserDefaults.standard.set(true, forKey: "ToolbarGetInfoButtonMigrated")
+        }
     }
 }
 

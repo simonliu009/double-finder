@@ -396,6 +396,7 @@ class MainViewController: NSViewController {
         case .openTerminal: actionOpenTerminal()
         case .checkForUpdates: checkForUpdates_menu()
         case .finishRemoteEditing: actionFinishRemoteEditing_menu()
+        case .getInfo: actionGetInfo()
         }
     }
 
@@ -721,7 +722,7 @@ class MainViewController: NSViewController {
         }
 
         // Cmd+I: Get Info (Finder's info window).
-        if chars == "i" && flags == [.command] {
+        if chars == "i" && flags == [.command] && KeyBindings.defaultActive(.getInfo) {
             actionGetInfo()
             return true
         }

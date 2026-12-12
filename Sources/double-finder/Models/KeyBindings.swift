@@ -56,7 +56,7 @@ enum AppCommand: String, CaseIterable {
     case refresh, copy, move, newDir, delete, pack, extract, find, multiRename
     case sftp, swap, branch, tree, favoritesSidebar, commandLine, rename, quickLook
     case viewFull, viewBrief, viewThumbnails, filter, selectAll, newTab, closeTab
-    case openInOther, matchOther, openTerminal, checkForUpdates, finishRemoteEditing
+    case openInOther, matchOther, openTerminal, checkForUpdates, finishRemoteEditing, getInfo
 
     var label: String {
         switch self {
@@ -89,6 +89,7 @@ enum AppCommand: String, CaseIterable {
         case .openTerminal: return "Open in Terminal"
         case .checkForUpdates: return "Check for Updates…"
         case .finishRemoteEditing: return "Finish Editing Remote File…"
+        case .getInfo: return "Get Info"
         }
     }
 
@@ -115,6 +116,7 @@ enum AppCommand: String, CaseIterable {
         case .commandLine: return "commandline"
         case .openTerminal: return "terminal"
         case .checkForUpdates: return "checkupdates"
+        case .getInfo: return "getinfo"
         default: return nil
         }
     }
@@ -142,6 +144,7 @@ enum AppCommand: String, CaseIterable {
         case .commandLine: return "rectangle.bottomthird.inset.filled"
         case .openTerminal: return "terminal.fill"
         case .checkForUpdates: return "arrow.down.circle"
+        case .getInfo: return "info.circle"
         default: return nil
         }
     }
@@ -169,6 +172,7 @@ enum AppCommand: String, CaseIterable {
         case .commandLine: return "Command Line"
         case .openTerminal: return "Open in Terminal"
         case .checkForUpdates: return "Check for Updates…"
+        case .getInfo: return "Get Info"
         default: return nil
         }
     }
@@ -176,7 +180,7 @@ enum AppCommand: String, CaseIterable {
     /// Commands that can sit on the toolbar, in the canonical order Settings ▸
     /// Toolbar lists them (= `ToolbarConfig.defaultIDs` order).
     static var toolbarCommands: [AppCommand] {
-        [.refresh, .copy, .move, .newDir, .delete, .pack, .extract, .find, .multiRename,
+        [.refresh, .copy, .move, .newDir, .delete, .pack, .extract, .getInfo, .find, .multiRename,
          .sftp, .swap, .branch, .tree, .favoritesSidebar, .commandLine, .openTerminal, .checkForUpdates]
     }
 
@@ -212,6 +216,7 @@ enum AppCommand: String, CaseIterable {
         case .openTerminal: return "⌘⇧T"
         case .checkForUpdates: return "—"
         case .finishRemoteEditing: return "—"
+        case .getInfo: return "⌘I"
         }
     }
 }

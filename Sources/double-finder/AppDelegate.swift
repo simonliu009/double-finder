@@ -186,7 +186,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         fileMenu.addItem(item("Quick Look", #selector(menuQuickLook), fkey(3), [], .quickLook))
         fileMenu.addItem(item("Edit", #selector(menuOpenInEditor), fkey(4), []))
         fileMenu.addItem(item("Finish Editing Remote File…", #selector(menuFinishRemoteEditing)))
-        fileMenu.addItem(item("Get Info", #selector(menuGetInfo), "i"))
+        fileMenu.addItem(item("Get Info", #selector(menuGetInfo), "i", [.command], .getInfo))
         fileMenu.addItem(.separator())
         fileMenu.addItem(item("Copy to Other Panel", #selector(menuCopy), fkey(5), [], .copy))
         fileMenu.addItem(item("Move to Other Panel", #selector(menuMove), fkey(6), [], .move))
