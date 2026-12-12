@@ -8,9 +8,8 @@
 # ("built for macOS 15.0 which is newer than running OS"). The app links libmtp
 # directly, so that would sink the whole app on the versions the README
 # promises. Building here with MACOSX_DEPLOYMENT_TARGET pinned to the package's
-# own architecture-specific deployment target keeps the dylibs compatible with
-# the app: 10.15 on Intel and 11.0 on Apple Silicon, while the app itself
-# requires macOS 11 on both architectures,
+# own architecture-specific deployment target gives dylibs that load wherever
+# the app does: 10.15 on Intel and 11.0 on Apple Silicon,
 # regardless of the build machine. Package.swift and package_app.sh prefer
 # vendor/mtp/ when it exists and fall back to the Homebrew prefixes otherwise.
 #

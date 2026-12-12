@@ -54,7 +54,7 @@ final class CompareFilesWindow: NSWindowController, NSTableViewDataSource, NSTab
             column.resizingMask = id.hasSuffix("num") ? [] : .autoresizingMask
             table.addTableColumn(column)
         }
-        table.style = .plain
+        if #available(macOS 11.0, *) { table.style = .plain }
         table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         table.headerView = nil
         table.dataSource = self
@@ -140,8 +140,9 @@ final class CompareFilesWindow: NSWindowController, NSTableViewDataSource, NSTab
         filters.setAccessibilityLabel(tr("Compare by Content"))
         func navigation(_ key: String, _ icon: String, _ action: Selector) -> NSButton {
             let title = tr(key)
-            let image = NSImage(systemSymbolName: icon, accessibilityDescription: title)!
-            let button = NSButton(image: image, target: self, action: action)
+            let button = NSButton(title: "", target: self, action: action)
+            button.image = CompatSymbol.image(named: icon, accessibilityDescription: title)
+            button.imagePosition = .imageOnly
             button.bezelStyle = .texturedRounded
             button.toolTip = title
             button.setAccessibilityLabel(title)
@@ -172,7 +173,8 @@ final class CompareFilesWindow: NSWindowController, NSTableViewDataSource, NSTab
         let parent = NSTextField(labelWithString: ((path as NSString).deletingLastPathComponent as NSString).abbreviatingWithTildeInPath)
         parent.font = .systemFont(ofSize: 10)
         parent.textColor = .secondaryLabelColor
-        let icon = NSImageView(image: NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)!)
+        let icon = NSImageView()
+        icon.image = CompatSymbol.image(named: "doc.text", accessibilityDescription: nil)
         icon.contentTintColor = .secondaryLabelColor
         for label in [file, parent] {
             label.lineBreakMode = .byTruncatingMiddle

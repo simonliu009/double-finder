@@ -67,7 +67,9 @@ enum CompatSymbol {
 
     private static func legacyGlyph(for name: String) -> String {
         switch name {
+        case "chevron.up": return "⌃"
         case "chevron.down": return "⌄"
+        case "doc.text": return "▤"
         case "eject": return "⏏"
         case "music.note": return "♫"
         case "speaker.wave.2.fill": return "◖"

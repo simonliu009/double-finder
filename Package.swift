@@ -23,14 +23,18 @@ let vlcKitSlice = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let hasVLCKit = FileManager.default.fileExists(atPath: vlcKitSlice + "/VLCKit.framework/VLCKit")
 
 // libmtp + libusb for the Android/MTP backend, built by Tools/build-mtp-libs.sh
-// into vendor/mtp/ with conservative deployment targets (10.15 on Intel, 11.0
-// on Apple Silicon). Listed *before*
+// into vendor/mtp/ with the deployment target pinned to each architecture's
+// oldest supported macOS (10.15 on Intel, 11.0 on Apple Silicon). Listed *before*
 // the Homebrew prefixes so it wins when present; a brew install still works
 // for development, but its bottle only loads on the macOS it was built on or
 // newer (see the script's header), so releases must use the vendored build.
 let mtpPrefix = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     .appendingPathComponent("vendor/mtp").path
+#if arch(arm64)
 let supportedMacOSPlatform: SupportedPlatform = .macOS(.v11)
+#else
+let supportedMacOSPlatform: SupportedPlatform = .macOS(.v10_15)
+#endif
 
 let package = Package(
     name: "double-finder",

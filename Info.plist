@@ -30,7 +30,7 @@
     <key>CFBundleVersion</key>
     <string>0</string>
     <key>LSMinimumSystemVersion</key>
-    <string>11.0</string>
+    <string>10.15</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSHighResolutionCapable</key>
