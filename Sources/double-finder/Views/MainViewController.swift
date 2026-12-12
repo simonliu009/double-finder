@@ -4030,6 +4030,19 @@ extension MainViewController: PanelViewControllerDelegate {
         if vc === leftPanelVC { appState.leftPanel = state } else { appState.rightPanel = state }
     }
 
+    func panelViewController(_ destination: PanelViewController, moveTabFrom sourceSide: PanelSide,
+                             at sourceIndex: Int, to insertionIndex: Int) {
+        let source = sourceSide == .left ? leftPanelVC! : rightPanelVC!
+        guard source === destination else {
+            guard let state = source.takeTabForTransfer(at: sourceIndex) else { return }
+            destination.insertTransferredTab(state, at: insertionIndex)
+            appState.activePanel = destination === leftPanelVC ? .left : .right
+            updateActivePanelHighlight()
+            return
+        }
+        source.reorderTab(from: sourceIndex, to: insertionIndex)
+    }
+
     func panelViewControllerTabsDidChange(_ vc: PanelViewController) {
         saveTabs()
     }

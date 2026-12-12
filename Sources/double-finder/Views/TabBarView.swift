@@ -13,6 +13,8 @@ enum TabLockMode {
 
 /// A simple horizontal folder-tab bar shown above a panel's file list.
 final class TabBarView: NSView {
+    static let tabPasteboardType = NSPasteboard.PasteboardType("com.doublefinder.folder-tab")
+
     /// Per-tab display state, provided by PanelViewController on configure.
     struct TabInfo {
         var title: String
@@ -29,6 +31,7 @@ final class TabBarView: NSView {
     var onCloseRight: ((Int) -> Void)?
     var onToggleLock: ((Int) -> Void)?
     var onToggleFolderLock: ((Int) -> Void)?
+    var onMoveTab: ((PanelSide, Int, Int) -> Void)?
 
     private let stack = NSStackView()
     private let newTabButton = NSButton()
@@ -37,6 +40,7 @@ final class TabBarView: NSView {
     // appearance-dependent pill colors) when the effective appearance changes.
     private var lastTabs: [TabInfo] = []
     private var lastActive = 0
+    private var dropInsertionIndex: Int?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -47,6 +51,7 @@ final class TabBarView: NSView {
         stack.edgeInsets = NSEdgeInsets(top: 2, left: 4, bottom: 2, right: 4)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+        registerForDraggedTypes([Self.tabPasteboardType])
         newTabButton.title = "+"
         newTabButton.font = .systemFont(ofSize: 15, weight: .medium)
         newTabButton.bezelStyle = .texturedRounded
@@ -93,6 +98,7 @@ final class TabBarView: NSView {
         for (i, info) in tabs.enumerated() {
             stack.addArrangedSubview(makeTab(info: info, index: i, active: i == active))
         }
+        needsDisplay = true
     }
 
     func relocalize() {
@@ -118,9 +124,10 @@ final class TabBarView: NSView {
         tab.menu = menu
 
         // Locked tabs show a 🔒 prefix and NO close button (full protection).
-        let label = NSButton(title: info.lock.isLocked ? "🔒 " + info.title : info.title,
-                             target: self, action: #selector(tabClicked(_:)))
+        let label = TabDragButton(title: info.lock.isLocked ? "🔒 " + info.title : info.title,
+                                  target: self, action: #selector(tabClicked(_:)))
         label.tag = index
+        label.dragPayload = Self.dragPayload(side: ownerSide, index: index)
         label.isBordered = false
         label.font = .systemFont(ofSize: 11, weight: active ? .semibold : .regular)
         label.contentTintColor = .labelColor
@@ -153,6 +160,87 @@ final class TabBarView: NSView {
         }
         NSLayoutConstraint.activate(constraints)
         return tab
+    }
+
+    /// The owner sets this before configuring tabs so a drag carries its source panel.
+    var ownerSide: PanelSide = .left
+
+    private static func dragPayload(side: PanelSide, index: Int) -> String {
+        let sideName = side == .left ? "left" : "right"
+        return "\(sideName):\(index):\(UUID().uuidString)"
+    }
+
+    private func parseDragPayload(_ sender: NSDraggingInfo) -> (PanelSide, Int)? {
+        guard let value = sender.draggingPasteboard.string(forType: Self.tabPasteboardType) else { return nil }
+        let parts = value.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 3, UUID(uuidString: String(parts[2])) != nil,
+              let index = Int(parts[1]) else { return nil }
+        switch parts[0] {
+        case "left": return (.left, index)
+        case "right": return (.right, index)
+        default: return nil
+        }
+    }
+
+    private func insertionIndex(atWindowPoint point: NSPoint) -> Int {
+        let x = convert(point, from: nil).x
+        for (index, tab) in stack.arrangedSubviews.enumerated() where x < tab.frame.midX {
+            return index
+        }
+        return stack.arrangedSubviews.count
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard let index = dropInsertionIndex else { return }
+        let tabs = stack.arrangedSubviews
+        let x: CGFloat
+        if index < tabs.count {
+            x = tabs[index].frame.minX - 1
+        } else if let last = tabs.last {
+            x = last.frame.maxX + 1
+        } else {
+            return
+        }
+        NSColor.controlAccentColor.setFill()
+        NSBezierPath(roundedRect: NSRect(x: x, y: 4, width: 2, height: bounds.height - 8),
+                     xRadius: 1, yRadius: 1).fill()
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard parseDragPayload(sender) != nil, onMoveTab != nil else { return [] }
+        dropInsertionIndex = insertionIndex(atWindowPoint: sender.draggingLocation)
+        needsDisplay = true
+        return .move
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard parseDragPayload(sender) != nil, onMoveTab != nil else { return [] }
+        let index = insertionIndex(atWindowPoint: sender.draggingLocation)
+        if dropInsertionIndex != index {
+            dropInsertionIndex = index
+            needsDisplay = true
+        }
+        return .move
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        dropInsertionIndex = nil
+        needsDisplay = true
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        parseDragPayload(sender) != nil && onMoveTab != nil
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        defer {
+            dropInsertionIndex = nil
+            needsDisplay = true
+        }
+        guard let (sourceSide, sourceIndex) = parseDragPayload(sender), let onMoveTab else { return false }
+        onMoveTab(sourceSide, sourceIndex, insertionIndex(atWindowPoint: sender.draggingLocation))
+        return true
     }
 
     // MARK: Context menu
@@ -193,4 +281,52 @@ final class TabBarView: NSView {
     @objc private func tabClicked(_ sender: NSButton) { onSelect?(sender.tag) }
     @objc private func closeClicked(_ sender: NSButton) { onClose?(sender.tag) }
     @objc private func newTabClicked() { onNewTab?() }
+}
+
+/// Keeps normal button clicks while starting a local move drag after the pointer
+/// has moved far enough to distinguish it from selecting the tab.
+private final class TabDragButton: NSButton, NSDraggingSource {
+    var dragPayload: String?
+
+    override func mouseDown(with event: NSEvent) {
+        let start = event.locationInWindow
+        while let next = window?.nextEvent(matching: [.leftMouseUp, .leftMouseDragged],
+                                           until: .distantFuture, inMode: .eventTracking,
+                                           dequeue: true) {
+            switch next.type {
+            case .leftMouseDragged:
+                let point = next.locationInWindow
+                let dx = point.x - start.x
+                let dy = point.y - start.y
+                if dx * dx + dy * dy > 16 {
+                    beginTabDrag(with: next)
+                    return
+                }
+            case .leftMouseUp:
+                if bounds.contains(convert(next.locationInWindow, from: nil)),
+                   let action = action {
+                    NSApp.sendAction(action, to: target, from: self)
+                }
+                return
+            default:
+                break
+            }
+        }
+    }
+
+    private func beginTabDrag(with event: NSEvent) {
+        guard let dragPayload else { return }
+        let writer = NSPasteboardItem()
+        writer.setString(dragPayload, forType: TabBarView.tabPasteboardType)
+        let item = NSDraggingItem(pasteboardWriter: writer)
+        item.setDraggingFrame(bounds, contents: nil)
+        beginDraggingSession(with: [item], event: event, source: self)
+    }
+
+    func draggingSession(_ session: NSDraggingSession,
+                         sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        .move
+    }
+
+    func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
 }

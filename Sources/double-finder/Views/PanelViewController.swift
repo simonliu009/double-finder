@@ -205,6 +205,7 @@ class PanelViewController: NSViewController {
 
         // Folder tab bar with a persistent new-tab button.
         tabBar = TabBarView()
+        tabBar.ownerSide = side
         tabBar.translatesAutoresizingMaskIntoConstraints = false
         tabBar.onSelect = { [weak self] i in self?.selectTab(i) }
         tabBar.onClose = { [weak self] i in self?.closeTab(at: i) }
@@ -213,6 +214,11 @@ class PanelViewController: NSViewController {
         tabBar.onCloseRight = { [weak self] i in self?.closeTabsToRight(of: i) }
         tabBar.onToggleLock = { [weak self] i in self?.toggleTabLock(at: i) }
         tabBar.onToggleFolderLock = { [weak self] i in self?.toggleTabFolderLock(at: i) }
+        tabBar.onMoveTab = { [weak self] sourceSide, sourceIndex, insertionIndex in
+            guard let self else { return }
+            self.panelDelegate?.panelViewController(self, moveTabFrom: sourceSide,
+                                                    at: sourceIndex, to: insertionIndex)
+        }
         view.addSubview(tabBar)
 
         // File list view (owner-drawn)
@@ -461,6 +467,60 @@ class PanelViewController: NSViewController {
     }
 
     func exportTabs() -> ([PanelState], Int) { ensureTabsInitialized(); return (tabs, activeTab) }
+
+    /// Reorders one tab at an insertion boundary (0...count), keeping the
+    /// currently selected tab active while the tab array changes underneath it.
+    func reorderTab(from sourceIndex: Int, to insertionIndex: Int) {
+        ensureTabsInitialized()
+        guard sourceIndex >= 0, sourceIndex < tabs.count else { return }
+        let adjustedIndex = insertionIndex > sourceIndex ? insertionIndex - 1 : insertionIndex
+        let destination = max(0, min(adjustedIndex, tabs.count - 1))
+        guard destination != sourceIndex else { return }
+        let selected = tabs[activeTab]
+        let moved = tabs.remove(at: sourceIndex)
+        tabs.insert(moved, at: destination)
+        activeTab = tabs.firstIndex(where: { $0 === selected }) ?? destination
+        switchToActiveTab(load: false, snapLocked: false)
+    }
+
+    /// Removes a tab for transfer to the other panel. A panel always keeps one
+    /// tab, so moving its final tab replaces it with a fresh local folder tab.
+    func takeTabForTransfer(at index: Int) -> PanelState? {
+        ensureTabsInitialized()
+        guard index >= 0, index < tabs.count else { return nil }
+        let moved = tabs[index]
+        if tabs.count == 1 {
+            let replacementPath: String
+            if moved.isRemote || moved.searchResults != nil {
+                replacementPath = NSHomeDirectory()
+            } else if let root = PanelState.archiveRoot(in: moved.currentPath) {
+                replacementPath = (root as NSString).deletingLastPathComponent
+            } else {
+                replacementPath = moved.currentPath
+            }
+            let replacement = PanelState(path: replacementPath)
+            replacement.showHidden = moved.showHidden
+            tabs = [replacement]
+            activeTab = 0
+            switchToActiveTab(load: true, snapLocked: false)
+            return moved
+        }
+
+        let selected = tabs[activeTab]
+        tabs.remove(at: index)
+        activeTab = tabs.firstIndex(where: { $0 === selected }) ?? min(index, tabs.count - 1)
+        switchToActiveTab(load: false, snapLocked: false)
+        return moved
+    }
+
+    /// Inserts a transferred tab and makes it the active tab in this panel.
+    func insertTransferredTab(_ state: PanelState, at insertionIndex: Int) {
+        ensureTabsInitialized()
+        let destination = max(0, min(insertionIndex, tabs.count))
+        tabs.insert(state, at: destination)
+        activeTab = destination
+        switchToActiveTab(load: false, snapLocked: false)
+    }
 
     func importTabs(_ newTabs: [PanelState], active: Int) {
         tabs = newTabs.isEmpty ? [panelState] : newTabs
@@ -1283,6 +1343,9 @@ protocol PanelViewControllerDelegate: AnyObject {
     func panelViewController(_ vc: PanelViewController, populateContextMenu menu: NSMenu, forRow row: Int)
     func panelViewControllerDidCloseContextMenu(_ vc: PanelViewController)
     func panelViewController(_ vc: PanelViewController, didActivateTab state: PanelState)
+    /// A tab was dropped at an insertion boundary in one of the panel tab bars.
+    func panelViewController(_ destination: PanelViewController, moveTabFrom sourceSide: PanelSide,
+                             at sourceIndex: Int, to insertionIndex: Int)
     func panelViewController(_ vc: PanelViewController, requestPasswordFor archivePath: String,
                              completion: @escaping (String?) -> Void)
     /// Called whenever the panel re-renders (directory change, refresh, etc.),
