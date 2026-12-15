@@ -89,6 +89,10 @@ const char *archive_entry_pathname(struct archive_entry *);
 const char *archive_entry_pathname_utf8(struct archive_entry *);
 void archive_entry_set_pathname(struct archive_entry *, const char *);
 void archive_entry_set_pathname_utf8(struct archive_entry *, const char *);
+/* Uses a thread-local UTF-8 locale so old macOS libarchive versions populate
+   both the multibyte and UTF-8 pathname fields required by the ZIP writer. */
+int df_archive_entry_set_pathname_utf8(struct archive_entry *, const char *);
+int df_archive_entry_set_symlink_utf8(struct archive_entry *, const char *);
 mode_t archive_entry_filetype(struct archive_entry *);
 void archive_entry_set_filetype(struct archive_entry *, unsigned int);
 int64_t archive_entry_size(struct archive_entry *);

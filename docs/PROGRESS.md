@@ -36,3 +36,9 @@
 ### feat
 
 - 空格和 ⌃Q 调用 macOS 原生 Quick Look 浮窗预览，上下键切换文件。
+
+## 2026-12-15
+
+### fix
+
+- 修复 macOS 11 旧版 libarchive 创建 ZIP 时因 UTF-8 路径字段为空而闪退的问题。

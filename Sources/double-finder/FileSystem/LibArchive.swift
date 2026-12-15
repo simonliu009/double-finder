@@ -446,8 +446,9 @@ enum LibArchive {
                 continue
             }
             // Redirect this entry to the chosen destination (keep type/perm/symlink).
-            archive_entry_set_pathname(e, out)
-            archive_entry_set_pathname_utf8(e, out)
+            guard df_archive_entry_set_pathname_utf8(e, out) == 0 else {
+                throw Failure(message: "UTF-8 locale unavailable")
+            }
             // Archives that omit explicit directory entries (e.g. many Windows
             // zips list files like "doublecmd/7z.dll" with no "doublecmd/" entry)
             // would fail with ENOENT — archive_write_disk doesn't reliably create
@@ -630,8 +631,10 @@ enum LibArchive {
             if r < WARN { try? FileManager.default.removeItem(atPath: tmp); try throwClassified(a, archivePath: archivePath) }
             if let e = entry {
                 if let newName = rename(normalize(entryName(e, encoding: enc))) {
-                    archive_entry_set_pathname(e, newName)
-                    archive_entry_set_pathname_utf8(e, newName)
+                    guard df_archive_entry_set_pathname_utf8(e, newName) == 0 else {
+                        try? FileManager.default.removeItem(atPath: tmp)
+                        throw Failure(message: "UTF-8 locale unavailable")
+                    }
                 }
                 if archive_write_header(w, e) < WARN {
                     let msg = errString(w); try? FileManager.default.removeItem(atPath: tmp)
@@ -845,15 +848,18 @@ enum LibArchive {
 
         guard let entry = archive_entry_new() else { throw Failure(message: "archive_entry_new failed") }
         defer { archive_entry_free(entry) }
-        archive_entry_set_pathname(entry, entryName)
-        archive_entry_set_pathname_utf8(entry, entryName)
+        guard df_archive_entry_set_pathname_utf8(entry, entryName) == 0 else {
+            throw Failure(message: "UTF-8 locale unavailable")
+        }
         archive_entry_set_mtime(entry, time_t(mtime), 0)
         archive_entry_set_perm(entry, perm)
 
         if isSymlink {
             let target = (try? fm.destinationOfSymbolicLink(atPath: absPath)) ?? ""
             archive_entry_set_filetype(entry, UInt32(AE_IFLNK))
-            archive_entry_set_symlink(entry, target)
+            guard df_archive_entry_set_symlink_utf8(entry, target) == 0 else {
+                throw Failure(message: "UTF-8 locale unavailable")
+            }
             archive_entry_set_size(entry, 0)
             if archive_write_header(a, entry) < WARN { throw Failure(message: errString(a)) }
         } else if isDir.boolValue {
